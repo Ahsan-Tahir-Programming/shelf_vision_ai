@@ -1,5 +1,14 @@
-import { useState, useEffect } from "react";
-import { analyzeShelf, sendChatMessage, getHistory, getStats } from "./api";
+import { useState, useEffect, useCallback } from "react";
+import {
+  analyzeShelf,
+  analyzeSample,
+  getAuditDetail,
+  getHistory,
+  getPlanograms,
+  getSamples,
+  getStats,
+  sendChatMessage,
+} from "./api";
 import Header from "./components/Header";
 import UploadPanel from "./components/UploadPanel";
 import ScoreCard from "./components/ScoreCard";
@@ -8,6 +17,8 @@ import HistoryPanel from "./components/HistoryPanel";
 
 export default function App() {
   const [stats, setStats] = useState(null);
+  const [planograms, setPlanograms] = useState([]);
+  const [samples, setSamples] = useState([]);
   const [analysis, setAnalysis] = useState(null);
   const [history, setHistory] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -16,22 +27,72 @@ export default function App() {
   const [chatLoading, setChatLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Load stats on mount
-  useEffect(() => {
-    getStats().then(setStats).catch(console.error);
+  const loadStoreContext = useCallback(async (targetStore) => {
+    if (!targetStore) return;
+    setError(null);
+    setMessages([]);
+    setStoreName(targetStore);
+    try {
+      const hist = await getHistory(targetStore);
+      setHistory(hist);
+      if (hist.audits?.length > 0) {
+        const latest = await getAuditDetail(hist.audits[0].audit_id);
+        setAnalysis(latest);
+      } else {
+        setAnalysis(null);
+      }
+    } catch (e) {
+      setError(e.response?.data?.detail || "Failed to load store history.");
+    }
   }, []);
 
-  const handleAnalyze = async (file, store, notes) => {
+  useEffect(() => {
+    const init = async () => {
+      try {
+        const [statsRes, planogramRes, sampleRes] = await Promise.all([
+          getStats(),
+          getPlanograms(),
+          getSamples(),
+        ]);
+        setStats(statsRes);
+        setPlanograms(planogramRes.presets || []);
+        setSamples(sampleRes.samples || []);
+
+        if (statsRes.stores?.length > 0) {
+          await loadStoreContext(statsRes.stores[0]);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    init();
+  }, [loadStoreContext]);
+
+  const handleAnalyze = async (
+    file,
+    store,
+    notes,
+    planogramPreset,
+    planogramRules,
+  ) => {
     setAnalyzing(true);
     setError(null);
     setMessages([]);
     try {
-      const result = await analyzeShelf(file, store, notes);
+      const result = await analyzeShelf(
+        file,
+        store,
+        notes,
+        planogramPreset,
+        planogramRules,
+      );
       setAnalysis(result);
-      setStoreName(store);
-      const hist = await getHistory(store);
+      setStoreName(result.store_name);
+      const [hist, updatedStats] = await Promise.all([
+        getHistory(result.store_name),
+        getStats(),
+      ]);
       setHistory(hist);
-      const updatedStats = await getStats();
       setStats(updatedStats);
     } catch (e) {
       setError(
@@ -39,6 +100,44 @@ export default function App() {
       );
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handleAnalyzeSample = async (sample) => {
+    setAnalyzing(true);
+    setError(null);
+    setMessages([]);
+    try {
+      const result = await analyzeSample(sample.id, {
+        storeName: sample.store_name,
+        planogramPreset: sample.planogram_preset,
+        notes: sample.notes,
+      });
+      setAnalysis(result);
+      setStoreName(result.store_name);
+      const [hist, updatedStats] = await Promise.all([
+        getHistory(result.store_name),
+        getStats(),
+      ]);
+      setHistory(hist);
+      setStats(updatedStats);
+    } catch (e) {
+      setError(
+        e.response?.data?.detail || "Sample analysis failed. Check API key/server.",
+      );
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleSelectAudit = async (auditId) => {
+    setError(null);
+    try {
+      const detail = await getAuditDetail(auditId);
+      setAnalysis(detail);
+      setStoreName(detail.store_name);
+    } catch (e) {
+      setError(e.response?.data?.detail || "Could not load audit detail.");
     }
   };
 
@@ -50,7 +149,11 @@ export default function App() {
       const result = await sendChatMessage(storeName, message);
       setMessages((prev) => [
         ...prev,
-        { role: "ai", content: result.response },
+        {
+          role: "ai",
+          content: result.response,
+          toolsUsed: result.tools_used || [],
+        },
       ]);
     } catch (e) {
       setMessages((prev) => [
@@ -68,20 +171,22 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-dark-900">
-      <Header stats={stats} />
+      <Header
+        stats={stats}
+        activeStore={storeName}
+        onSelectStore={loadStoreContext}
+      />
 
-      <main className="max-w-7xl mx-auto px-6 py-8">
-        {/* Page Title */}
-        <div className="mb-8 animate-fade-up">
-          <h2 className="font-display font-bold text-3xl text-white mb-1">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div className="mb-6 sm:mb-8 animate-fade-up">
+          <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mb-1">
             Shelf Compliance Dashboard
           </h2>
-          <p className="text-zinc-500">
-            Upload a shelf image to analyze planogram compliance with AI
+          <p className="text-zinc-500 text-sm sm:text-base">
+            Audit retail shelves against planogram rules with visual overlays and a stateful RAG agent
           </p>
         </div>
 
-        {/* Error Banner */}
         {error && (
           <div
             className="mb-6 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3
@@ -91,23 +196,32 @@ export default function App() {
           </div>
         )}
 
-        {/* Main Grid */}
-        <div className="grid grid-cols-12 gap-5">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left Column */}
-          <div className="col-span-3 space-y-5">
-            <UploadPanel onAnalyze={handleAnalyze} loading={analyzing} />
-            <HistoryPanel history={history} />
+          <div className="lg:col-span-3 space-y-5">
+            <UploadPanel
+              onAnalyze={handleAnalyze}
+              onAnalyzeSample={handleAnalyzeSample}
+              loading={analyzing}
+              planograms={planograms}
+              samples={samples}
+            />
+            <HistoryPanel
+              history={history}
+              selectedAuditId={analysis?.audit_id}
+              onSelectAudit={handleSelectAudit}
+            />
           </div>
 
           {/* Middle Column */}
-          <div className="col-span-5">
+          <div className="lg:col-span-5">
             {analysis ? (
               <ScoreCard analysis={analysis} />
             ) : (
               <div
                 className="bg-dark-800 border border-dark-600 rounded-2xl
-                              flex flex-col items-center justify-center animate-fade-up"
-                style={{ height: "480px" }}
+                              flex flex-col items-center justify-center animate-fade-up p-6"
+                style={{ minHeight: "460px" }}
               >
                 <div
                   className="w-16 h-16 rounded-2xl bg-dark-700 border border-dark-600
@@ -119,14 +233,14 @@ export default function App() {
                   No Analysis Yet
                 </p>
                 <p className="text-zinc-500 text-sm text-center max-w-xs">
-                  Upload a shelf image to see the compliance analysis here
+                  Click a 1-click sample shelf or upload a photo to inspect planogram compliance
                 </p>
               </div>
             )}
           </div>
 
           {/* Right Column */}
-          <div className="col-span-4">
+          <div className="lg:col-span-4">
             <ChatPanel
               onSend={handleChat}
               messages={messages}

@@ -112,7 +112,7 @@ def analyze_shelf_image(image_path: str) -> ShelfAnalysis:
     """
 
     response = google_client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         config=types.GenerateContentConfig(
             system_instruction="""You are a retail compliance analyst. 
             Always respond with valid JSON only. No markdown, no backticks.""",
@@ -200,7 +200,7 @@ class ShelfChatSession:
 
         # Initialize LangChain Gemini model
         self.llm = ChatGoogleGenerativeAI(
-            model="gemini-2.5-flash",
+            model="gemini-3.5-flash-lite",
             google_api_key=GEMINI_API_KEY,
             temperature=0.3,  # Slightly creative but mostly factual
         )

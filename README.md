@@ -9,116 +9,59 @@ pinned: false
 
 # 🏪 ShelfVision AI
 
-### AI-Powered Retail Shelf Compliance Analyzer
+### Planogram-Grounded Retail Shelf Compliance & Merchandising Agent
 
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.110-009688?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-18-61dafb?style=flat&logo=react)](https://react.dev)
-[![LangChain](https://img.shields.io/badge/LangChain-1.2-blue?style=flat)](https://langchain.com)
-[![Gemini](https://img.shields.io/badge/Gemini-2.0_Flash-orange?style=flat&logo=google)](https://ai.google.dev)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.141-009688?style=flat&logo=fastapi)](https://fastapi.tiangolo.com)
+[![React](https://img.shields.io/badge/React-19-61dafb?style=flat&logo=react)](https://react.dev)
+[![LangGraph](https://img.shields.io/badge/LangGraph-1.1-blue?style=flat)](https://langchain.com)
+[![Gemini](https://img.shields.io/badge/Gemini-3.5_Flash_Lite-orange?style=flat&logo=google)](https://ai.google.dev)
 [![HuggingFace](https://img.shields.io/badge/🤗-Live_Demo-yellow?style=flat)](https://ahsantahir1-shelfvision-ai.hf.space)
 
 ## 🔗 Live Demo
 
 **[https://ahsantahir1-shelfvision-ai.hf.space](https://ahsantahir1-shelfvision-ai.hf.space)**
 
-> Upload a shelf photo → Get instant compliance analysis → Chat with AI about results → Track trends over time
+> Upload or 1-click sample a shelf photo → Audit against planogram rules → Inspect visual bounding box overlays → Chat with a stateful RAG agent → Export Markdown/JSON reports
 
 ---
 
-## 📌 What It Does
+## 📌 Key Capabilities
 
-ShelfVision AI allows retail managers to:
-
-- Upload shelf photos and get **AI-powered compliance scores (0-100)**
-- Receive **zone-by-zone analysis** (Eye Level, Golden Zone, Top/Bottom shelf)
-- **Chat naturally** with an AI agent about the shelf: _"Which brand is misplaced?"_
-- **Track compliance trends** across multiple audits over time
-- Generate **automated audit reports** with violation history
-
----
-
-## 🧠 LLM Concepts Covered
-
-| Concept                | Implementation                                |
-| ---------------------- | --------------------------------------------- |
-| **Multimodal LLM**     | Gemini Vision analyzes shelf images           |
-| **Prompt Engineering** | Domain-specific retail compliance prompts     |
-| **Structured Output**  | Pydantic-validated JSON from LLM responses    |
-| **RAG**                | ChromaDB stores and retrieves audit history   |
-| **Chat Memory**        | LangChain maintains full conversation context |
-| **LLM Agents**         | LangGraph ReAct agent with 4 custom tools     |
-| **Tool Use**           | Agent autonomously calls analytical functions |
-| **LLM Deployment**     | FastAPI + Docker + Hugging Face Spaces        |
+- **Planogram-Grounded Compliance Scoring (0–100):** Select industry presets (`General Retail`, `Cereal & Dry Goods`, `Packaged Juices`, `Carbonated Beverages`) or write custom store rules with per-rule `PASS / WARNING / FAIL` evidence.
+- **Visual Bounding Box Overlays:** Interactive localized overlays (`box_2d`) highlighting compliant brand blocks, out-of-stock gaps, violations, and promo zones directly on the shelf photo.
+- **1-Click Sample Audits & Pre-Seeded History:** Test real retail shelf scenarios immediately without needing local photos, backed by pre-seeded multi-audit trends.
+- **Expandable Zone Breakdown:** Inspect `Top Shelf`, `Eye Level`, `Golden Zone`, and `Bottom Shelf` with detected products and detailed findings.
+- **Stateful LangGraph ReAct Agent + Semantic RAG:** Multi-turn chat memory, automatic session recovery from ChromaDB, visible tool-call badges, and Markdown-formatted responses.
+- **Audit History & Report Export:** Click any historical audit to inspect past images/results, and export full audit reports in `.md` or `.json`.
 
 ---
 
-## 🛠️ Tech Stack
+## 🧠 LLM & Agent Concepts Covered
 
-**AI / LLM**
-
-- Google Gemini 2.0 Flash (Vision + Text generation)
-- LangChain + LangGraph (Agent framework)
-- ChromaDB (Vector database for RAG)
-- Pydantic (Structured output validation)
-
-**Backend**
-
-- FastAPI (REST API — 5 endpoints)
-- Uvicorn (ASGI server)
-- Python 3.11
-
-**Frontend**
-
-- React 18 + Vite
-- Tailwind CSS
-- Axios
-
-**DevOps**
-
-- Docker
-- Hugging Face Spaces (deployment)
-- Git + GitHub
-
----
-
-## 🏗️ Architecture
-
-Shelf Image Upload
-↓
-Gemini Vision API
-↓
-Structured JSON Analysis (Pydantic)
-↓
-ChromaDB RAG ←→ LangGraph Agent
-↓ ↓
-Audit History 4 Custom Tools
-↓
-FastAPI Backend
-↓
-React Frontend
+| Concept                   | Implementation                                                      |
+| ------------------------- | ------------------------------------------------------------------- |
+| **Multimodal Grounding**  | Gemini Vision audits shelves against planogram rules + `box_2d`     |
+| **Structured Output**     | Native Gemini `response_schema` + Pydantic v2 validation            |
+| **Semantic RAG**          | ChromaDB + `gemini-embedding-001` retrieves relevant past audits    |
+| **Conversation Memory**   | Full multi-turn history + DB-backed session recovery                |
+| **LLM Agents & Tool Use** | LangGraph ReAct agent with 5 analytical & semantic search tools     |
+| **Production Packaging**  | FastAPI + React 19 + Tailwind + Docker + Hugging Face Spaces        |
 
 ---
 
 ## 🤖 AI Agent Tools
 
-The LangGraph ReAct agent autonomously decides which tool to call:
+The LangGraph ReAct agent autonomously selects and surfaces tool calls in the UI:
 
-- `calculate_compliance_trend` — computes score trends over time
-- `get_worst_performing_zones` — finds zones that fail most often
-- `generate_audit_summary` — creates comprehensive audit reports
-- `get_all_stores_stats` — returns database-wide statistics
+- `calculate_compliance_trend` — computes score trends over time for a store
+- `get_worst_performing_zones` — identifies zones failing most frequently
+- `generate_audit_summary` — builds comprehensive multi-audit reports
+- `get_all_stores_stats` — returns cross-store database statistics
+- `search_past_audits` — performs semantic RAG search across past audits in ChromaDB
 
 ---
 
 ## 🚀 Run Locally
-
-### Prerequisites
-
-- Python 3.11+
-- Node.js 20+
-- Gemini API Key (free at [aistudio.google.com](https://aistudio.google.com))
-
-### Setup
 
 ```bash
 # Clone repo
@@ -129,9 +72,10 @@ cd shelf_vision_ai
 python -m venv venv
 venv\Scripts\activate  # Windows
 pip install -r requirements.txt
+copy .env.example .env  # Add GEMINI_API_KEY
 
-# Create .env file
-echo GEMINI_API_KEY=your_key_here > .env
+# Run tests
+pytest -v
 
 # Start backend
 uvicorn server:app --reload --port 8000
@@ -144,7 +88,7 @@ npm run dev
 
 Visit `http://localhost:5173`
 
-### Or Run With Docker
+### Run With Docker
 
 ```bash
 docker build -t shelfvision-ai .
@@ -155,22 +99,27 @@ docker run -p 7860:7860 -e GEMINI_API_KEY=your_key shelfvision-ai
 
 ## 📂 Project Structure
 
-shelf-vision-ai/
+```text
+shelf_vision_ai/
 ├── app/
-│ ├── api/routes.py # FastAPI endpoints
-│ ├── core/
-│ │ ├── analyzer.py # Gemini Vision analysis
-│ │ ├── chat.py # LangChain chat session
-│ │ ├── rag.py # ChromaDB RAG pipeline
-│ │ └── config.py # Central configuration
-│ ├── agents/
-│ │ ├── agent.py # LangGraph ReAct agent
-│ │ └── tools.py # 4 custom agent tools
-│ └── models/schemas.py # Pydantic data models
-├── frontend/ # React + Vite + Tailwind
-├── server.py # FastAPI entry point
-├── Dockerfile # Container configuration
+│   ├── api/routes.py          # FastAPI endpoints, samples, audits & stateful chat
+│   ├── core/
+│   │   ├── analyzer.py        # Gemini Vision + planogram + bounding box grounding
+│   │   ├── planogram.py       # Built-in B2B planogram presets & sample definitions
+│   │   ├── demo_seed.py       # Initial demo store history seeding
+│   │   ├── rag.py             # ChromaDB RAG pipeline
+│   │   └── config.py          # Central configuration
+│   ├── agents/
+│   │   ├── agent.py           # LangGraph ReAct agent + tool-call extraction
+│   │   └── tools.py           # 5 analytical & RAG tools
+│   ├── demo_assets/           # Optimized sample retail shelf images
+│   └── models/schemas.py      # Pydantic data models
+├── frontend/                  # React 19 + Vite 8 + Tailwind CSS
+├── tests/                     # Pytest unit & API integration tests
+├── server.py                  # FastAPI entry point + startup seeding
+├── Dockerfile                 # Multi-stage Node + Python HF Spaces container
 └── requirements.txt
+```
 
 ---
 
@@ -182,7 +131,3 @@ Lahore, Pakistan
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://www.linkedin.com/in/ahsan-tahir-880b5324a)
 [![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=flat&logo=github)](https://github.com/Ahsan-Tahir-Programming)
 [![HuggingFace](https://img.shields.io/badge/🤗-HuggingFace-yellow?style=flat)](https://huggingface.co/AhsanTahir1)
-
----
-
-_Built as a portfolio project combining Computer Vision expertise with LLM engineering_

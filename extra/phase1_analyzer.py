@@ -61,7 +61,7 @@ def analyze_shelf_image(image_path: str) -> str:
 
     # Send to Gemini using new SDK
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT
         ),

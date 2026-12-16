@@ -1,11 +1,15 @@
-export default function HistoryPanel({ history }) {
+export default function HistoryPanel({
+  history,
+  selectedAuditId,
+  onSelectAudit,
+}) {
   if (!history || history.audits?.length === 0) {
     return (
-      <div className="bg-dark-800 border border-dark-600 rounded-2xl p-6 animate-fade-up delay-300">
-        <h2 className="font-display font-bold text-white text-lg mb-4">
+      <div className="bg-dark-800 border border-dark-600 rounded-2xl p-5 animate-fade-up delay-300">
+        <h2 className="font-display font-bold text-white text-lg mb-3">
           Audit History
         </h2>
-        <p className="text-zinc-500 text-sm text-center py-8">
+        <p className="text-zinc-500 text-sm text-center py-6">
           No audit history yet
         </p>
       </div>
@@ -13,8 +17,8 @@ export default function HistoryPanel({ history }) {
   }
 
   return (
-    <div className="bg-dark-800 border border-dark-600 rounded-2xl p-6 animate-fade-up delay-300">
-      <div className="flex items-center justify-between mb-4">
+    <div className="bg-dark-800 border border-dark-600 rounded-2xl p-5 animate-fade-up delay-300">
+      <div className="flex items-center justify-between mb-3">
         <h2 className="font-display font-bold text-white text-lg">
           Audit History
         </h2>
@@ -24,9 +28,9 @@ export default function HistoryPanel({ history }) {
       </div>
 
       {/* Mini trend chart */}
-      <div className="flex items-end gap-1 h-12 mb-4 bg-dark-700 rounded-lg px-3 py-2">
-        {[...history.audits].reverse().map((audit, i) => {
-          const h = (audit.compliance_score / 100) * 100;
+      <div className="flex items-end gap-1.5 h-12 mb-4 bg-dark-700 rounded-lg px-3 py-2">
+        {[...history.audits].reverse().map((audit) => {
+          const h = Math.max(12, audit.compliance_score);
           const color =
             audit.compliance_score >= 90
               ? "#22c55e"
@@ -34,19 +38,26 @@ export default function HistoryPanel({ history }) {
                 ? "#f97316"
                 : "#ef4444";
           return (
-            <div
+            <button
               key={audit.audit_id}
-              className="flex-1 rounded-sm transition-all"
-              style={{ height: `${h}%`, backgroundColor: color, opacity: 0.8 }}
+              type="button"
+              onClick={() => onSelectAudit?.(audit.audit_id)}
+              className="flex-1 rounded-sm transition-all hover:opacity-100"
+              style={{
+                height: `${h}%`,
+                backgroundColor: color,
+                opacity: selectedAuditId === audit.audit_id ? 1 : 0.65,
+              }}
               title={`${audit.audit_date}: ${audit.compliance_score}/100`}
             />
           );
         })}
       </div>
 
-      {/* Audit list */}
-      <div className="space-y-2 max-h-52 overflow-y-auto">
+      {/* Clickable audit list */}
+      <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
         {history.audits.map((audit) => {
+          const isSelected = selectedAuditId === audit.audit_id;
           const color =
             audit.compliance_score >= 90
               ? "text-green-400"
@@ -54,26 +65,40 @@ export default function HistoryPanel({ history }) {
                 ? "text-brand-400"
                 : "text-red-400";
           return (
-            <div
+            <button
               key={audit.audit_id}
-              className="flex items-center justify-between bg-dark-700
-                         rounded-lg px-3 py-2.5 border border-dark-600"
+              type="button"
+              onClick={() => onSelectAudit?.(audit.audit_id)}
+              className={`w-full text-left flex items-center justify-between rounded-lg px-3 py-2.5 border transition-colors ${
+                isSelected
+                  ? "bg-dark-600 border-brand-500/60"
+                  : "bg-dark-700 border-dark-600 hover:border-dark-400"
+              }`}
             >
-              <div>
-                <span className="text-xs font-mono text-zinc-500">
-                  {audit.audit_date}
-                </span>
-                {audit.violations_count > 0 && (
-                  <span className="ml-2 text-xs text-red-400">
-                    {audit.violations_count} violation
-                    {audit.violations_count > 1 ? "s" : ""}
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono text-zinc-400">
+                    {audit.audit_date}
                   </span>
+                  {audit.violations_count > 0 && (
+                    <span className="text-[11px] text-red-400">
+                      {audit.violations_count} violation
+                      {audit.violations_count > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </div>
+                {audit.notes && (
+                  <p className="text-[11px] text-zinc-500 truncate mt-0.5">
+                    {audit.notes}
+                  </p>
                 )}
               </div>
-              <span className={`font-display font-bold text-sm ${color}`}>
+              <span
+                className={`font-display font-bold text-sm ml-2 flex-shrink-0 ${color}`}
+              >
                 {audit.compliance_score}/100
               </span>
-            </div>
+            </button>
           );
         })}
       </div>

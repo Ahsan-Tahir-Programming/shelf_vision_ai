@@ -1,40 +1,70 @@
-export default function Header({ stats }) {
+import { Store } from "lucide-react";
+
+export default function Header({ stats, activeStore, onSelectStore }) {
+  const stores = stats?.stores || [];
+
   return (
-    <header className="border-b border-dark-600 bg-dark-800 px-8 py-4">
-      <div className="max-w-7xl mx-auto flex items-center justify-between">
+    <header className="border-b border-dark-600 bg-dark-800 px-4 sm:px-8 py-4">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-brand-500 flex items-center justify-center">
-            <span className="text-white text-sm font-bold">SV</span>
+          <div className="w-9 h-9 rounded-lg bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/20">
+            <span className="text-white text-sm font-bold font-display">SV</span>
           </div>
           <div>
             <h1 className="font-display font-bold text-white text-lg leading-none">
               ShelfVision AI
             </h1>
             <p className="text-xs text-zinc-500 mt-0.5">
-              Retail Compliance Analyzer
+              Planogram &amp; Retail Compliance Agent
             </p>
           </div>
         </div>
 
-        {stats && (
-          <div className="flex items-center gap-6">
-            <Stat label="Total Audits" value={stats.total_audits} />
-            <Stat label="Avg Score" value={`${stats.average_score}/100`} />
-            <Stat label="Best Score" value={`${stats.highest_score}/100`} />
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
-              <span className="text-xs text-zinc-400 font-mono">API Live</span>
+        <div className="flex flex-wrap items-center gap-4 sm:gap-6">
+          {stores.length > 0 && (
+            <div className="flex items-center gap-2 bg-dark-700 border border-dark-500 rounded-lg px-2.5 py-1.5">
+              <Store className="w-3.5 h-3.5 text-brand-400" />
+              <select
+                value={activeStore || ""}
+                onChange={(e) => onSelectStore?.(e.target.value)}
+                aria-label="Select store"
+                className="bg-transparent text-xs text-zinc-200 focus:outline-none capitalize cursor-pointer"
+              >
+                {stores.map((s) => (
+                  <option key={s} value={s} className="bg-dark-800 text-white">
+                    {s}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
-        )}
+          )}
+
+          {stats && (
+            <div className="flex items-center gap-5">
+              <Stat label="Audits" value={stats.total_audits} />
+              <Stat label="Avg Score" value={`${stats.average_score}/100`} />
+              <Stat
+                label="Best"
+                value={`${stats.highest_score}/100`}
+                className="hidden sm:block"
+              />
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+                <span className="text-xs text-zinc-400 font-mono hidden sm:inline">
+                  API Live
+                </span>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
 }
 
-function Stat({ label, value }) {
+function Stat({ label, value, className = "" }) {
   return (
-    <div className="text-right">
+    <div className={`text-right ${className}`}>
       <div className="font-display font-bold text-white text-sm">{value}</div>
       <div className="text-xs text-zinc-500">{label}</div>
     </div>

@@ -51,7 +51,7 @@ CRITICAL INSTRUCTION: You must ALWAYS respond with valid JSON only.
 When analyzing shelf images, focus on:
 - Product placement (eye-level, golden zone, top/bottom shelf)
 - Brand blocking (same brand products grouped together)
-- Facing count (how many product faces are visible)
+- Facing countast (how many product faces are visible)
 - Empty spaces or gaps on shelves
 - Overall shelf organization and compliance
 """
@@ -129,7 +129,7 @@ def analyze_shelf_structured(image_path: str) -> ShelfAnalysis:
     print("-" * 50)
 
     response = client.models.generate_content(
-        model="gemini-2.5-flash",
+        model="gemini-3.5-flash-lite",
         config=types.GenerateContentConfig(
             system_instruction=SYSTEM_PROMPT,
             temperature=0.1  # Low temperature = more consistent, predictable output

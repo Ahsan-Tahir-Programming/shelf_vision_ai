@@ -1,63 +1,62 @@
 # server.py
+from contextlib import asynccontextmanager
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from fastapi.middleware.cors import CORSMiddleware
-from app.api.routes import router
+from fastapi.staticfiles import StaticFiles
 
-# ── Initialize FastAPI app ──
+from app.api.routes import router
+from app.core.demo_seed import ensure_demo_data_seeded
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    ensure_demo_data_seeded()
+    yield
+
+
 app = FastAPI(
     title="ShelfVision AI API",
     description="Retail shelf compliance analysis powered by Gemini Vision + LangGraph",
-    version="1.0.0"
+    version="2.0.0",
+    lifespan=lifespan,
 )
 
-# ── CORS — allows React frontend to call this API ──
 app.add_middleware(
     CORSMiddleware,
-    # previous 
-    # allow_origins=[
-    #     "http://localhost:5173",  # React Vite dev server
-    #     "http://localhost:3000",  # Alternative React port
-    # ],
     allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# ── Register all routes under /api prefix ──
 app.include_router(router, prefix="/api")
 
-# ── Serve React build files (production) ──
-# This makes FastAPI serve your React app
 FRONTEND_BUILD = "frontend/dist"
 
 if os.path.exists(FRONTEND_BUILD):
-    app.mount(
-        "/assets",
-        StaticFiles(directory=f"{FRONTEND_BUILD}/assets"),
-        name="assets"
-    )
+    assets_dir = os.path.join(FRONTEND_BUILD, "assets")
+    if os.path.exists(assets_dir):
+        app.mount("/assets", StaticFiles(directory=assets_dir), name="assets")
 
     @app.get("/")
     async def serve_react():
-        return FileResponse(f"{FRONTEND_BUILD}/index.html")
+        return FileResponse(os.path.join(FRONTEND_BUILD, "index.html"))
 
     @app.get("/{full_path:path}")
     async def serve_react_routes(full_path: str):
-        # For any non-API route, serve React's index.html
-        index = f"{FRONTEND_BUILD}/index.html"
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        index = os.path.join(FRONTEND_BUILD, "index.html")
         if os.path.exists(index):
             return FileResponse(index)
-
-# ── Root endpoint ──
-@app.get("/")
-async def root():
-    return {
-        "message": "ShelfVision AI API is running",
-        "docs": "/docs",
-        "health": "/api/health"
-    }
+        raise HTTPException(status_code=404, detail="Frontend build not found")
+else:
+    @app.get("/")
+    async def root():
+        return {
+            "message": "ShelfVision AI API is running",
+            "docs": "/docs",
+            "health": "/api/health",
+        }
