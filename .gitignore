@@ -11,3 +11,9 @@ images/
 *.jpg
 *.jpeg
 *.png
+
+# Allow demo sample images
+!app/demo_assets/
+!app/demo_assets/*.jpg
+!app/demo_assets/*.jpeg
+!app/demo_assets/*.png
