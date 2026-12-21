@@ -303,7 +303,7 @@ def test_api_full_flow_samples_planograms_overlays_and_chat(isolated_storage, mo
     assert len(samples_res.json()["samples"]) == 3
     assert client.get("/api/samples/cereal_aisle/image").status_code == 200
     assert client.get("/api/samples/packaged_juices/image").status_code == 200
-    assert client.get("/api/samples/beverages_aisle/image").status_code == 200
+    assert client.get("/api/samples/spreads_aisle/image").status_code == 200
 
     # 1-Click Sample Demo analysis
     sample_run = client.post("/api/demo/analyze/cereal_aisle", json={})

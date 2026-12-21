@@ -5,7 +5,7 @@ export default function Header({ stats, activeStore, onSelectStore }) {
 
   return (
     <header className="border-b border-dark-600 bg-dark-800 px-4 sm:px-8 py-4">
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div className="max-w-[1560px] mx-auto flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-9 h-9 rounded-lg bg-brand-500 flex items-center justify-center shadow-lg shadow-brand-500/20">
             <span className="text-white text-sm font-bold font-display">SV</span>

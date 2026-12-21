@@ -113,10 +113,15 @@ EVALUATE ALL FOUR SHELF ZONES:
 - bottom_shelf: Lowest shelf tier
 
 TASKS:
-1. Evaluate each planogram rule in `rule_checks` with concrete visual evidence.
-2. Score `compliance_score` from 0 to 100 grounded in the rule checks and zone health.
-3. Produce 4 to 8 visual `annotations` with normalized bounding boxes `box_2d: [ymin, xmin, ymax, xmax]` (integers 0-1000 relative to image dimensions) pointing to key compliant brand clusters (`compliant`), misplaced/unaligned items (`violation`), empty shelf gaps (`gap`), or key promo areas (`zone`).
-4. List specific brands, concrete violations, positive observations, and top 3 prioritized recommendations.
+1. Inspect every shelf tier carefully for out-of-stock empty spaces, sideways/tilted boxes, back-turned nutrition labels, misplaced single items, and promo tag alignment.
+2. Evaluate each planogram rule in `rule_checks` with concrete visual evidence.
+3. Score `compliance_score` from 0 to 100 grounded in the rule checks and zone health.
+4. Produce 5 to 10 tight, accurate visual `annotations` with normalized bounding boxes `box_2d: [ymin, xmin, ymax, xmax]` (integers 0-1000 relative to the exact image bounds):
+   - Mark EVERY visible empty out-of-stock shelf gap as category='gap' tightly around the empty void (e.g., if both golden_zone and bottom_shelf have empty gaps, mark BOTH separately).
+   - Mark EVERY sideways, tilted, back-turned, or misplaced product as category='violation' tightly around that item.
+   - Mark key compliant brand clusters as category='compliant' tightly around the products (never extending outside the products or into empty borders).
+   - Mark notable promo strips as category='zone' if applicable.
+5. List specific brands, concrete violations, positive observations, and top 3 prioritized recommendations.
 """.strip()
 
 

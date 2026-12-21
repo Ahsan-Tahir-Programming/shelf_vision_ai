@@ -25,7 +25,7 @@ export default function ChatPanel({ onSend, messages, loading, storeName }) {
 
   return (
     <div
-      className="bg-dark-800 border border-dark-600 rounded-2xl flex flex-col animate-fade-up delay-200 h-[560px] lg:h-[calc(100vh-180px)] lg:min-h-[560px] lg:max-h-[680px] lg:sticky lg:top-6"
+      className="bg-dark-800 border border-dark-600 rounded-2xl flex flex-col animate-fade-up delay-200 h-[560px] lg:h-[680px] lg:sticky lg:top-6"
     >
       {/* Header */}
       <div className="px-5 py-4 border-b border-dark-600 flex items-center gap-3">

@@ -35,15 +35,15 @@ PLANOGRAM_PRESETS: dict[str, dict[str, str]] = {
             "4. Secondary specialty drinks (e.g. coconut water) must stay cleanly separated at the shelf edge."
         ),
     },
-    "carbonated_beverages": {
-        "id": "carbonated_beverages",
-        "name": "Carbonated Beverages Aisle",
-        "description": "Multi-tier CSD planogram: large bottles above, multipacks below, zero back-row gaps.",
+    "spreads_condiments": {
+        "id": "spreads_condiments",
+        "name": "Spreads, Jams & Honey",
+        "description": "Jarred spreads & peanut butter planogram: front-facing labels, category separation, and clean rows.",
         "rules": (
-            "1. Top Shelf & Eye Level must hold 1.5L/2L bottles grouped strictly by brand family (Canada Dry, A&W, Sunkist, Squirt, etc.).\n"
-            "2. Golden Zone must hold smaller multipack / 500ml bottles neatly aligned with full front rows.\n"
-            "3. Bottom Shelf must be reserved for heavy 12-pack / 24-pack cases stacked squarely.\n"
-            "4. Zero knocked-over bottles, back-shelf gaps, or unaligned rows in middle tiers."
+            "1. Top Shelf must hold jams, marmalades, and honey cleanly grouped without stray items.\n"
+            "2. Eye Level & Golden Zone peanut butter jars (Skippy, Abbie's, Alpino) must be 100% front-faced with labels forward (no back-turned nutrition labels).\n"
+            "3. Zero misplaced single jars from another brand or category inside a contiguous brand block.\n"
+            "4. Bottom Shelf heavy jars and protein spreads must be aligned neatly to the shelf edge."
         ),
     },
     "custom": {
@@ -77,14 +77,14 @@ SAMPLE_SHELVES: dict[str, dict[str, str]] = {
         "notes": "Sample packaged juice shelf compliance audit",
         "image_path": os.path.join(_DEMO_ASSETS_DIR, "packaged_juices_sample.jpg"),
     },
-    "beverages_aisle": {
-        "id": "beverages_aisle",
-        "title": "Beverages Aisle",
-        "subtitle": "Multi-brand soda & water tiers",
-        "store_name": "apex hypermarket",
-        "planogram_preset": "carbonated_beverages",
-        "notes": "Sample carbonated beverages aisle audit",
-        "image_path": os.path.join(_DEMO_ASSETS_DIR, "beverages_aisle_sample.jpg"),
+    "spreads_aisle": {
+        "id": "spreads_aisle",
+        "title": "Spreads & Honey",
+        "subtitle": "Label facing & brand blocking",
+        "store_name": "urban pantry market",
+        "planogram_preset": "spreads_condiments",
+        "notes": "Sample peanut butter, jams & honey planogram audit",
+        "image_path": os.path.join(_DEMO_ASSETS_DIR, "spreads_aisle_sample.jpg"),
     },
 }
 

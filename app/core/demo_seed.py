@@ -26,11 +26,11 @@ def ensure_demo_data_seeded() -> bool:
 
         cereal_img = SAMPLE_SHELVES["cereal_aisle"]["image_path"]
         juices_img = SAMPLE_SHELVES["packaged_juices"]["image_path"]
-        bev_img = SAMPLE_SHELVES["beverages_aisle"]["image_path"]
+        spreads_img = SAMPLE_SHELVES["spreads_aisle"]["image_path"]
 
         _, cereal_rules = resolve_planogram_rules("cereal_aisle")
         _, juices_rules = resolve_planogram_rules("packaged_juices")
-        _, bev_rules = resolve_planogram_rules("carbonated_beverages")
+        _, spreads_rules = resolve_planogram_rules("spreads_condiments")
 
         seeded_records = [
             {
@@ -210,88 +210,99 @@ def ensure_demo_data_seeded() -> bool:
             },
             {
                 "audit_id": "DEMO3001",
-                "store_name": "apex hypermarket",
+                "store_name": "urban pantry market",
                 "audit_date": "2026-12-09 16:40",
-                "image_path": bev_img,
-                "notes": "Beverages aisle weekend inspection",
+                "image_path": spreads_img,
+                "notes": "Spreads, jams & peanut butter aisle audit",
                 "analysis": ShelfAnalysis(
-                    compliance_score=76,
-                    summary="Strong brand color blocking, penalized by back-row depth gaps and tilted bottles on middle tier.",
+                    compliance_score=78,
+                    summary="Strong brand grouping across golden and bottom zones, penalized by a back-turned Skippy jar and stray placements on eye level.",
                     zones={
                         "top_shelf": {
                             "status": "pass",
-                            "products_present": ["Canada Dry", "A&W", "Sunkist"],
-                            "details": "2L bottles aligned behind shelf retainers with clear price tags.",
+                            "products_present": ["Mackays", "Stute", "Haribol Honey"],
+                            "details": "Jams, marmalades, and honey cartons neatly lined along top tier.",
                         },
                         "eye_level": {
-                            "status": "pass",
-                            "products_present": ["Canada Dry", "RC Cola", "Squirt", "Crush"],
-                            "details": "Distinct brand blocks; minor gap on top-right stacked bottles.",
+                            "status": "fail",
+                            "products_present": ["Skippy", "Mackays", "Posh Pop", "Demerara Sugar"],
+                            "details": "One Skippy jar is turned backward showing Nutrition Facts; stray Mackays jar sits on far left.",
                         },
                         "golden_zone": {
-                            "status": "fail",
-                            "products_present": ["Sunkist", "Crush", "Mountain Dew", "Evian"],
-                            "details": "Large empty back-row voids behind Evian/Aquafina and scattered loose bottles.",
+                            "status": "pass",
+                            "products_present": ["Abbie's", "Alpino", "Walden Farms", "Two Brothers"],
+                            "details": "Crisp color-blocked peanut butter rows cleanly front-faced.",
                         },
                         "bottom_shelf": {
                             "status": "pass",
-                            "products_present": ["Canada Dry", "A&W", "Squirt"],
-                            "details": "12-pack cartons neatly stacked.",
+                            "products_present": ["Beanut", "Ovomaltine"],
+                            "details": "Large peanut butter tubs and spreads squared cleanly to shelf edge.",
                         },
                     },
                     rule_checks=[
                         {
-                            "rule": "Top & eye-level 2L brand grouping",
+                            "rule": "Top shelf jams & honey grouping",
                             "status": "pass",
-                            "evidence": "Canada Dry, A&W, RC, Squirt, and Sunkist cleanly grouped.",
+                            "evidence": "Mackays, Stute, and honey packs grouped cleanly on top shelf.",
                         },
                         {
-                            "rule": "Golden zone full front rows",
+                            "rule": "100% front-facing peanut butter labels",
                             "status": "fail",
-                            "evidence": "Visible gaps and tilted bottles behind front multipack rows.",
+                            "evidence": "Skippy jar at eye level is turned backward showing Nutrition Facts.",
                         },
                         {
-                            "rule": "Bottom shelf multipack stacking",
+                            "rule": "Zero misplaced items inside brand blocks",
+                            "status": "warning",
+                            "evidence": "Single Mackays jam jar placed on eye-level left next to Skippy; mismatched jar inside Posh Pop row.",
+                        },
+                        {
+                            "rule": "Bottom shelf heavy tub alignment",
                             "status": "pass",
-                            "evidence": "12-packs squared along bottom shelf.",
+                            "evidence": "Beanut tubs and Ovomaltine jars aligned along bottom rail.",
                         },
                     ],
                     annotations=[
                         {
-                            "label": "Eye-Level 2L Brand Blocks",
-                            "category": "compliant",
-                            "zone": "eye_level",
-                            "box_2d": [265, 25, 455, 955],
-                        },
-                        {
-                            "label": "Golden Zone Back-Row Gap",
-                            "category": "gap",
-                            "zone": "golden_zone",
-                            "box_2d": [495, 290, 585, 620],
-                        },
-                        {
-                            "label": "Tilted Loose Bottle",
+                            "label": "Back-Turned Skippy Jar",
                             "category": "violation",
+                            "zone": "eye_level",
+                            "box_2d": [330, 238, 465, 290],
+                        },
+                        {
+                            "label": "Stray Jam on PB Tier",
+                            "category": "violation",
+                            "zone": "eye_level",
+                            "box_2d": [330, 12, 465, 58],
+                        },
+                        {
+                            "label": "Golden Zone PB Block",
+                            "category": "compliant",
                             "zone": "golden_zone",
-                            "box_2d": [565, 665, 685, 725],
+                            "box_2d": [570, 138, 725, 812],
+                        },
+                        {
+                            "label": "Bottom Tub Alignment",
+                            "category": "compliant",
+                            "zone": "bottom_shelf",
+                            "box_2d": [780, 145, 945, 795],
                         },
                     ],
                     violations=[
-                        "Empty back-shelf voids in golden zone behind water packs",
-                        "Unaligned / scattered orange bottles in middle-right section",
+                        "Back-turned Skippy jar on eye level showing Nutrition Facts instead of front label",
+                        "Stray Mackays jam jar misplaced on eye-level peanut butter tier",
                     ],
                     positive_observations=[
-                        "Crisp bottom-shelf 12-pack case alignment",
-                        "Clear rollback pricing tags across all four rails",
+                        "Vibrant color-blocked Abbie's and Alpino jars in golden zone",
+                        "Clean bottom-shelf alignment of Beanut tubs",
                     ],
                     recommendations=[
-                        "Restock golden zone Evian/Aquafina and pull multipacks forward",
-                        "Re-align scattered Crush & Sunkist 500ml bottles",
-                        "Add shelf dividers between Squirt and Mountain Dew blocks",
+                        "Rotate the back-turned Skippy jar so the front label faces the aisle",
+                        "Move the stray Mackays jam jar back to the top shelf",
+                        "Verify Posh Pop row on eye level for consistent SKU blocking",
                     ],
-                    brands_detected=["Canada Dry", "A&W", "Sunkist", "RC Cola", "Squirt", "Crush", "Mountain Dew", "Evian", "Aquafina"],
-                    planogram_preset="carbonated_beverages",
-                    planogram_rules=bev_rules,
+                    brands_detected=["Skippy", "Abbie's", "Alpino", "Beanut", "Mackays", "Stute", "Ovomaltine", "Walden Farms"],
+                    planogram_preset="spreads_condiments",
+                    planogram_rules=spreads_rules,
                 ),
             },
         ]

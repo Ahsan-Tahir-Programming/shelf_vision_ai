@@ -27,7 +27,7 @@ pinned: false
 
 ## 📌 Key Capabilities
 
-- **Planogram-Grounded Compliance Scoring (0–100):** Select industry presets (`General Retail`, `Cereal & Dry Goods`, `Packaged Juices`, `Carbonated Beverages`) or write custom store rules with per-rule `PASS / WARNING / FAIL` evidence.
+- **Planogram-Grounded Compliance Scoring (0–100):** Select industry presets (`General Retail`, `Cereal & Dry Goods`, `Packaged Juices`, `Spreads, Jams & Honey`) or write custom store rules with per-rule `PASS / WARNING / FAIL` evidence.
 - **Visual Bounding Box Overlays:** Interactive localized overlays (`box_2d`) highlighting compliant brand blocks, out-of-stock gaps, violations, and promo zones directly on the shelf photo.
 - **1-Click Sample Audits & Pre-Seeded History:** Test real retail shelf scenarios immediately without needing local photos, backed by pre-seeded multi-audit trends.
 - **Expandable Zone Breakdown:** Inspect `Top Shelf`, `Eye Level`, `Golden Zone`, and `Bottom Shelf` with detected products and detailed findings.

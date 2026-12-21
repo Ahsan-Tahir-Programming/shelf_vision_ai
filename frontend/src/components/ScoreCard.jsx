@@ -265,42 +265,45 @@ export default function ScoreCard({ analysis }) {
                 )}
               </div>
 
-              <div className="relative w-full overflow-hidden rounded-lg bg-black">
-                <img
-                  src={imageSrc}
-                  alt="Analyzed shelf"
-                  className="w-full h-auto block max-h-80 object-contain mx-auto"
-                />
-                {showOverlays &&
-                  annotations.map((ann, idx) => {
-                    const [ymin, xmin, ymax, xmax] = ann.box_2d || [0, 0, 0, 0];
-                    const style =
-                      ANNOTATION_STYLES[ann.category] || ANNOTATION_STYLES.zone;
-                    const isFocused =
-                      activeAnnotationIdx === null || activeAnnotationIdx === idx;
-                    return (
-                      <div
-                        key={`${ann.label}-${idx}`}
-                        onMouseEnter={() => setActiveAnnotationIdx(idx)}
-                        onMouseLeave={() => setActiveAnnotationIdx(null)}
-                        style={{
-                          top: `${ymin / 10}%`,
-                          left: `${xmin / 10}%`,
-                          height: `${Math.max(4, (ymax - ymin) / 10)}%`,
-                          width: `${Math.max(4, (xmax - xmin) / 10)}%`,
-                        }}
-                        className={`absolute border-2 rounded ${style.border} ${style.bg} transition-opacity duration-150 ${
-                          isFocused ? "opacity-100" : "opacity-25"
-                        }`}
-                      >
-                        <span
-                          className={`absolute -top-5 left-0 text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap shadow ${style.badge}`}
+              <div className="flex justify-center bg-black rounded-lg p-1 overflow-hidden">
+                <div className="relative inline-block max-w-full">
+                  <img
+                    src={imageSrc}
+                    alt="Analyzed shelf"
+                    className="block max-h-80 w-auto max-w-full h-auto rounded"
+                  />
+                  {showOverlays &&
+                    annotations.map((ann, idx) => {
+                      const [ymin, xmin, ymax, xmax] = ann.box_2d || [0, 0, 0, 0];
+                      const style =
+                        ANNOTATION_STYLES[ann.category] || ANNOTATION_STYLES.zone;
+                      const isFocused =
+                        activeAnnotationIdx === null || activeAnnotationIdx === idx;
+                      const labelPosClass = ymin < 70 ? "top-1" : "-top-5";
+                      return (
+                        <div
+                          key={`${ann.label}-${idx}`}
+                          onMouseEnter={() => setActiveAnnotationIdx(idx)}
+                          onMouseLeave={() => setActiveAnnotationIdx(null)}
+                          style={{
+                            top: `${ymin / 10}%`,
+                            left: `${xmin / 10}%`,
+                            height: `${Math.max(4, (ymax - ymin) / 10)}%`,
+                            width: `${Math.max(4, (xmax - xmin) / 10)}%`,
+                          }}
+                          className={`absolute border-2 rounded ${style.border} ${style.bg} transition-opacity duration-150 ${
+                            isFocused ? "opacity-100" : "opacity-25"
+                          }`}
                         >
-                          {ann.label}
-                        </span>
-                      </div>
-                    );
-                  })}
+                          <span
+                            className={`absolute ${labelPosClass} left-0 text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap max-w-[160px] truncate shadow ${style.badge}`}
+                          >
+                            {ann.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                </div>
               </div>
 
               {annotations.length > 0 && (
@@ -332,7 +335,7 @@ export default function ScoreCard({ analysis }) {
             <p className="text-xs text-zinc-500 mb-2 font-mono uppercase tracking-wider">
               Zone Assessment (click to inspect)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start">
               {Object.entries(analysis.zones || {}).map(([zone, data]) => {
                 const isOpen = expandedZone === zone;
                 return (
