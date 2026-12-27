@@ -1,5 +1,12 @@
 import { useState, useRef, useEffect } from "react";
-import { Sparkles, Upload, SlidersHorizontal, ChevronDown, ChevronUp } from "lucide-react";
+import {
+  Sparkles,
+  Upload,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronUp,
+  Play,
+} from "lucide-react";
 import { resolveImageUrl } from "../api";
 
 export default function UploadPanel({
@@ -66,14 +73,14 @@ export default function UploadPanel({
     );
   };
 
-  const handleSampleClick = (sample) => {
+  const handleSampleClick = (sample, live = false) => {
     if (loading) return;
     setStoreName(sample.store_name);
     setPlanogramPreset(sample.planogram_preset);
     setNotes(sample.notes);
     setPreview(resolveImageUrl(sample.image_url));
     setFile(null);
-    onAnalyzeSample?.(sample);
+    onAnalyzeSample?.(sample, live);
   };
 
   return (
@@ -90,80 +97,103 @@ export default function UploadPanel({
       {/* 1-Click Sample Shelves */}
       {samples.length > 0 && (
         <div>
-          <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 mb-2 flex items-center gap-1.5">
-            <Sparkles className="w-3 h-3 text-brand-400" />
-            1-Click Sample Demo
-          </p>
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-[11px] font-mono uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
+              <Sparkles className="w-3 h-3 text-brand-400" />
+              1-Click Sample Demo
+            </p>
+            <span className="text-[10px] text-zinc-500">Saved or Live</span>
+          </div>
           <div className="grid grid-cols-3 gap-2">
             {samples.map((s) => (
-              <button
+              <div
                 key={s.id}
-                type="button"
-                disabled={loading}
-                onClick={() => handleSampleClick(s)}
-                title={s.subtitle}
-                className="group text-left bg-dark-700 hover:bg-dark-600 border border-dark-500 hover:border-brand-500/60 rounded-xl p-1.5 transition-all disabled:opacity-40"
+                className="bg-dark-700 border border-dark-500 hover:border-brand-500/60 rounded-xl p-1.5 transition-all flex flex-col"
               >
-                <div className="h-12 w-full rounded-lg overflow-hidden mb-1 bg-dark-900">
-                  <img
-                    src={resolveImageUrl(s.image_url)}
-                    alt={s.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                  />
-                </div>
-                <p className="text-[11px] font-medium text-white truncate">
-                  {s.title}
-                </p>
-                <p className="text-[9px] text-zinc-500 truncate">{s.subtitle}</p>
-              </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleSampleClick(s, false)}
+                  title={`Load saved result: ${s.subtitle}`}
+                  className="group text-left disabled:opacity-40 w-full"
+                >
+                  <div className="h-12 w-full rounded-lg overflow-hidden mb-1 bg-dark-900">
+                    <img
+                      src={resolveImageUrl(s.image_url)}
+                      alt={s.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                    />
+                  </div>
+                  <p className="text-[11px] font-medium text-white truncate">
+                    {s.title}
+                  </p>
+                  <p className="text-[9px] text-zinc-500 truncate">
+                    {s.store_name}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleSampleClick(s, true)}
+                  className="mt-1.5 w-full flex items-center justify-center gap-1 text-[10px] font-mono text-brand-400 hover:text-white bg-dark-800 hover:bg-brand-500 border border-dark-500 rounded-md py-0.5 transition-colors disabled:opacity-40"
+                >
+                  <Play className="w-2.5 h-2.5" />
+                  Run live
+                </button>
+              </div>
             ))}
           </div>
         </div>
       )}
 
       {/* Image Drop Zone */}
-      <div
-        onClick={() => inputRef.current.click()}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={handleDrop}
-        className={`
-          relative border-2 border-dashed rounded-xl cursor-pointer
-          transition-all duration-200 overflow-hidden
-          ${
-            dragging
-              ? "border-brand-500 bg-brand-500/10"
-              : "border-dark-500 hover:border-dark-400 bg-dark-700"
-          }
-        `}
-        style={{ height: preview ? "160px" : "120px" }}
-      >
-        {preview ? (
-          <img
-            src={preview}
-            alt="shelf preview"
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="flex flex-col items-center justify-center h-full gap-1.5 px-3 text-center">
-            <div className="w-9 h-9 rounded-full bg-dark-600 flex items-center justify-center">
-              <Upload className="w-4 h-4 text-zinc-400" />
+      <div>
+        <div
+          onClick={() => inputRef.current.click()}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={handleDrop}
+          className={`
+            relative border-2 border-dashed rounded-xl cursor-pointer
+            transition-all duration-200 overflow-hidden
+            ${
+              dragging
+                ? "border-brand-500 bg-brand-500/10"
+                : "border-dark-500 hover:border-dark-400 bg-dark-700"
+            }
+          `}
+          style={{ height: preview ? "150px" : "110px" }}
+        >
+          {preview ? (
+            <img
+              src={preview}
+              alt="shelf preview"
+              className="w-full h-full object-cover"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full gap-1.5 px-3 text-center">
+              <div className="w-9 h-9 rounded-full bg-dark-600 flex items-center justify-center">
+                <Upload className="w-4 h-4 text-zinc-400" />
+              </div>
+              <p className="text-xs text-zinc-400">
+                Drop shelf photo or <span className="text-brand-400">browse</span>
+              </p>
             </div>
-            <p className="text-xs text-zinc-400">
-              Drop shelf photo or <span className="text-brand-400">browse</span>
-            </p>
-          </div>
-        )}
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => handleFile(e.target.files[0])}
-        />
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => handleFile(e.target.files[0])}
+          />
+        </div>
+        <p className="text-[11px] text-amber-400/90 mt-1.5">
+          ⚠ Don&apos;t upload private or client photos.
+        </p>
       </div>
 
       {/* Store Name */}

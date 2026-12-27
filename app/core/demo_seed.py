@@ -35,7 +35,7 @@ def ensure_demo_data_seeded() -> bool:
         seeded_records = [
             {
                 "audit_id": "DEMO1001",
-                "store_name": "metro cereal market",
+                "store_name": "demo store a",
                 "audit_date": "2026-12-03 10:15",
                 "image_path": cereal_img,
                 "notes": "Morning cereal aisle audit — OOS gaps in golden zone",
@@ -133,7 +133,7 @@ def ensure_demo_data_seeded() -> bool:
             },
             {
                 "audit_id": "DEMO2001",
-                "store_name": "city fresh mart",
+                "store_name": "demo store b",
                 "audit_date": "2026-12-06 11:20",
                 "image_path": juices_img,
                 "notes": "Baseline packaged juices check",
@@ -210,7 +210,7 @@ def ensure_demo_data_seeded() -> bool:
             },
             {
                 "audit_id": "DEMO3001",
-                "store_name": "urban pantry market",
+                "store_name": "demo store c",
                 "audit_date": "2026-12-09 16:40",
                 "image_path": spreads_img,
                 "notes": "Spreads, jams & peanut butter aisle audit",

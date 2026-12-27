@@ -18,8 +18,10 @@ from app.agents.tools import (
 )
 from app.api import routes
 from app.core import analyzer, demo_seed, planogram, rag
+from app.core.rate_limit import rate_limiter
 from app.models.schemas import ShelfAnalysis, ShelfAnnotation
 from server import app
+
 
 class _DummyEmbeddingFunction(EmbeddingFunction):
     """Deterministic local embedding function for isolated ChromaDB tests."""
@@ -51,6 +53,7 @@ class _DummyEmbeddingFunction(EmbeddingFunction):
                 ]
             )
         return vectors
+
 
 def _sample_analysis_dict(score: int = 84) -> dict:
     return {
@@ -103,6 +106,12 @@ def _sample_analysis_dict(score: int = 84) -> dict:
                 "zone": "golden_zone",
                 "box_2d": [460, 620, 610, 740],
             },
+            {
+                "label": "False Gap Over Bottle",
+                "category": "gap",
+                "zone": "bottom_shelf",
+                "box_2d": [750, 120, 880, 220],
+            },
         ],
         "violations": ["Empty facing gap in golden zone"],
         "positive_observations": ["Clean labels facing forward on eye level"],
@@ -114,9 +123,10 @@ def _sample_analysis_dict(score: int = 84) -> dict:
         "brands_detected": ["Pepsi", "7Up", "Coca-Cola", "Nestle Water", "Aquafina"],
     }
 
+
 @pytest.fixture()
 def isolated_storage(tmp_path, monkeypatch):
-    """Isolate ChromaDB, images dir, and active_sessions per test."""
+    """Isolate ChromaDB, images dir, cache, rate limiter, and sessions per test."""
     db_dir = tmp_path / "chromadb"
     images_dir = tmp_path / "images"
     db_dir.mkdir()
@@ -136,9 +146,14 @@ def isolated_storage(tmp_path, monkeypatch):
     monkeypatch.setattr(rag, "get_audit_collection", lambda: collection)
     monkeypatch.setattr(routes, "IMAGES_DIR", str(images_dir))
     routes.active_sessions.clear()
+    analyzer._ANALYSIS_CACHE.clear()
+    rate_limiter.reset()
 
     yield {"collection": collection, "images_dir": images_dir}
     routes.active_sessions.clear()
+    analyzer._ANALYSIS_CACHE.clear()
+    rate_limiter.reset()
+
 
 def test_prepare_image_bytes_jpeg_and_rgba_png(tmp_path):
     jpg_path = tmp_path / "shelf.jpg"
@@ -152,6 +167,7 @@ def test_prepare_image_bytes_jpeg_and_rgba_png(tmp_path):
     png_bytes, png_mime = analyzer._prepare_image_bytes(str(png_path))
     assert png_mime == "image/png"
     assert len(png_bytes) > 0
+
 
 def test_planogram_resolution_and_annotation_clamping():
     preset_id, rules = planogram.resolve_planogram_rules("cereal_aisle", "")
@@ -173,20 +189,50 @@ def test_planogram_resolution_and_annotation_clamping():
     assert ann.category == "gap"
     assert ann.box_2d == [0, 50, 900, 1000]
 
-def test_analyze_shelf_image_structured_parsed(tmp_path, monkeypatch):
+
+def test_two_pass_verification_deterministic_score_and_caching(tmp_path, monkeypatch):
+    analyzer._ANALYSIS_CACHE.clear()
     img_path = tmp_path / "test.png"
     Image.new("RGBA", (120, 120), color=(10, 20, 30, 255)).save(img_path, format="PNG")
 
-    payload = _sample_analysis_dict(91)
-    parsed_schema = analyzer._GeminiShelfAnalysis(**payload)
+    payload = _sample_analysis_dict()
+    pass1_schema = analyzer._GeminiShelfAnalysis(
+        summary=payload["summary"],
+        zones=payload["zones"],
+        rule_checks=payload["rule_checks"],
+        annotations=payload["annotations"],
+        violations=payload["violations"],
+        positive_observations=payload["positive_observations"],
+        recommendations=payload["recommendations"],
+        brands_detected=payload["brands_detected"],
+    )
+    pass2_verdict = analyzer._VerificationResponse(
+        verdicts=[
+            analyzer._CandidateVerdict(
+                index=1,
+                is_valid=True,
+                refined_box_2d=[465, 625, 605, 735],
+                reason="Empty shelf deck visible",
+            ),
+            analyzer._CandidateVerdict(
+                index=2,
+                is_valid=False,
+                refined_box_2d=[750, 120, 880, 220],
+                reason="Dark bottle, not an empty gap",
+            ),
+        ]
+    )
+
+    call_count = {"n": 0}
+
+    def fake_generate_content(**kwargs):
+        call_count["n"] += 1
+        if call_count["n"] == 1:
+            return SimpleNamespace(parsed=pass1_schema, text=None)
+        return SimpleNamespace(parsed=pass2_verdict, text=None)
 
     fake_client = SimpleNamespace(
-        models=SimpleNamespace(
-            generate_content=lambda **kwargs: SimpleNamespace(
-                parsed=parsed_schema,
-                text=None,
-            )
-        )
+        models=SimpleNamespace(generate_content=fake_generate_content)
     )
     monkeypatch.setattr(analyzer, "get_genai_client", lambda: fake_client)
 
@@ -194,35 +240,21 @@ def test_analyze_shelf_image_structured_parsed(tmp_path, monkeypatch):
         str(img_path),
         planogram_preset="cereal_aisle",
     )
-    assert isinstance(result, ShelfAnalysis)
-    assert result.compliance_score == 91
-    assert result.planogram_preset == "cereal_aisle"
-    assert len(result.rule_checks) == 2
+    assert call_count["n"] == 2
+    assert result.real_gaps_found == 1
+    assert result.false_gaps_removed == 1
     assert len(result.annotations) == 2
-    assert result.zones["golden_zone"].status == "fail"
-    assert "Pepsi" in result.brands_detected
+    # Deterministic score: rule avg (1.0 + 0.2)/2 * 100 = 60, minus 1 zone fail (4) - 1 issue (3) = 53
+    assert result.compliance_score == 53
 
-def test_analyze_shelf_image_fallback_json_and_clamping(tmp_path, monkeypatch):
-    img_path = tmp_path / "test.jpg"
-    Image.new("RGB", (120, 120), color="blue").save(img_path, format="JPEG")
-
-    raw_payload = _sample_analysis_dict(125)
-    raw_payload["zones"]["eye_level"]["status"] = "PASS"
-    fenced_json = f"```json\n{json.dumps(raw_payload)}\n```"
-
-    fake_client = SimpleNamespace(
-        models=SimpleNamespace(
-            generate_content=lambda **kwargs: SimpleNamespace(
-                parsed=None,
-                text=fenced_json,
-            )
-        )
+    # Second call on same image + rules must hit hash cache (0 extra Gemini calls)
+    cached_result = analyzer.analyze_shelf_image(
+        str(img_path),
+        planogram_preset="cereal_aisle",
     )
-    monkeypatch.setattr(analyzer, "get_genai_client", lambda: fake_client)
+    assert call_count["n"] == 2
+    assert cached_result.compliance_score == 53
 
-    result = analyzer.analyze_shelf_image(str(img_path))
-    assert result.compliance_score == 100
-    assert result.zones["eye_level"].status == "pass"
 
 def test_rag_and_tools_case_insensitive_and_semantic_search(isolated_storage):
     a1 = ShelfAnalysis(**_sample_analysis_dict(72))
@@ -267,10 +299,56 @@ def test_demo_seed_populates_initial_history(isolated_storage, monkeypatch):
     assert seeded is True
     stats = rag.get_database_stats()
     assert stats["total_audits"] == 3
-    assert "metro cereal market" in stats["stores"]
-
-    # Calling a second time should no-op
+    assert "demo store a" in stats["stores"]
     assert demo_seed.ensure_demo_data_seeded() is False
+
+
+def test_rate_limiter_proxy_ip_and_daily_cap(isolated_storage, monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    demo_seed.ensure_demo_data_seeded()
+
+    analysis = ShelfAnalysis(**_sample_analysis_dict(86))
+    monkeypatch.setattr(routes, "analyze_shelf_image", lambda *args, **kwargs: analysis)
+    monkeypatch.setattr(routes, "create_shelf_agent", lambda analysis, store_name: SimpleNamespace(
+        invoke=lambda payload: {"messages": [AIMessage(content="ok")]}
+    ))
+
+    client = TestClient(app)
+
+    # Saved sample result uses 0 rate limit quota
+    for _ in range(7):
+        res = client.post(
+            "/api/demo/analyze/cereal_aisle",
+            json={"live": False},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        )
+        assert res.status_code == 200
+        assert res.json()["is_saved_sample"] is True
+
+    # Live sample requests are limited to 5/min per X-Forwarded-For IP
+    for _ in range(5):
+        res = client.post(
+            "/api/demo/analyze/cereal_aisle",
+            json={"live": True},
+            headers={"X-Forwarded-For": "203.0.113.10"},
+        )
+        assert res.status_code == 200
+        assert res.json()["is_saved_sample"] is False
+
+    blocked = client.post(
+        "/api/demo/analyze/cereal_aisle",
+        json={"live": True},
+        headers={"X-Forwarded-For": "203.0.113.10"},
+    )
+    assert blocked.status_code == 429
+
+    # Different visitor IP behind proxy has its own limit
+    other_ip = client.post(
+        "/api/demo/analyze/cereal_aisle",
+        json={"live": True},
+        headers={"X-Forwarded-For": "198.51.100.7"},
+    )
+    assert other_ip.status_code == 200
 
 
 def test_api_full_flow_samples_planograms_overlays_and_chat(isolated_storage, monkeypatch):
@@ -305,11 +383,11 @@ def test_api_full_flow_samples_planograms_overlays_and_chat(isolated_storage, mo
     assert client.get("/api/samples/packaged_juices/image").status_code == 200
     assert client.get("/api/samples/spreads_aisle/image").status_code == 200
 
-    # 1-Click Sample Demo analysis
-    sample_run = client.post("/api/demo/analyze/cereal_aisle", json={})
+    # Live sample run
+    sample_run = client.post("/api/demo/analyze/cereal_aisle", json={"live": True})
     assert sample_run.status_code == 200
     sample_body = sample_run.json()
-    assert len(sample_body["annotations"]) == 2
+    assert len(sample_body["annotations"]) == 3
     assert sample_body["image_url"] == f"/api/audits/{sample_body['audit_id']}/image"
     assert client.get(sample_body["image_url"]).status_code == 200
 

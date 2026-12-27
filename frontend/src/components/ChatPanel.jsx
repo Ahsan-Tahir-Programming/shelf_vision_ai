@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
-import { Wrench } from "lucide-react";
+import { SendHorizontal, Wrench } from "lucide-react";
 
 export default function ChatPanel({ onSend, messages, loading, storeName }) {
   const [input, setInput] = useState("");
@@ -188,23 +188,12 @@ export default function ChatPanel({ onSend, messages, loading, storeName }) {
           <button
             onClick={handleSend}
             disabled={!input.trim() || !storeName || loading}
+            aria-label="Send message"
             className="bg-brand-500 hover:bg-brand-600 disabled:opacity-40
                        disabled:cursor-not-allowed text-white px-4 py-2.5
-                       rounded-lg transition-colors"
+                       rounded-lg transition-colors flex items-center justify-center"
           >
-            <svg
-              className="w-4 h-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"
-              />
-            </svg>
+            <SendHorizontal className="w-4 h-4" />
           </button>
         </div>
       </div>

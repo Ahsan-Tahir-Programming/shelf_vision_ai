@@ -1,7 +1,8 @@
 import { Store } from "lucide-react";
 
-export default function Header({ stats, activeStore, onSelectStore }) {
+export default function Header({ stats, storeStats, activeStore, onSelectStore }) {
   const stores = stats?.stores || [];
+  const displayedStats = storeStats || stats;
 
   return (
     <header className="border-b border-dark-600 bg-dark-800 px-4 sm:px-8 py-4">
@@ -39,13 +40,16 @@ export default function Header({ stats, activeStore, onSelectStore }) {
             </div>
           )}
 
-          {stats && (
+          {displayedStats && (
             <div className="flex items-center gap-5">
-              <Stat label="Audits" value={stats.total_audits} />
-              <Stat label="Avg Score" value={`${stats.average_score}/100`} />
+              <Stat label="Store Audits" value={displayedStats.total_audits} />
+              <Stat
+                label="Avg Score"
+                value={`${displayedStats.average_score}/100`}
+              />
               <Stat
                 label="Best"
-                value={`${stats.highest_score}/100`}
+                value={`${displayedStats.highest_score}/100`}
                 className="hidden sm:block"
               />
               <div className="flex items-center gap-1.5">

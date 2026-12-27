@@ -41,13 +41,14 @@ export const analyzeShelf = async (
 
 export const analyzeSample = async (
   sampleId,
-  { storeName, planogramPreset, planogramRules = "", notes = "" } = {},
+  { storeName, planogramPreset, planogramRules = "", notes = "", live = false } = {},
 ) => {
   const res = await api.post(`/demo/analyze/${encodeURIComponent(sampleId)}`, {
     store_name: storeName,
     planogram_preset: planogramPreset,
     planogram_rules: planogramRules,
     notes,
+    live,
   });
   return res.data;
 };

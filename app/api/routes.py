@@ -1,13 +1,18 @@
 # app/api/routes.py
 from datetime import datetime
+import json
 import os
 import uuid
-from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Body, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.agents.agent import create_shelf_agent, extract_agent_response
-from app.core.analyzer import analyze_shelf_image
+from app.core.analyzer import (
+    GeminiServiceError,
+    analyze_shelf_image,
+    translate_gemini_error,
+)
 from app.core.config import IMAGES_DIR
 from app.core.planogram import PLANOGRAM_PRESETS, SAMPLE_SHELVES
 from app.core.rag import (
@@ -18,6 +23,7 @@ from app.core.rag import (
     normalize_store_name,
     save_audit,
 )
+from app.core.rate_limit import rate_limiter
 from app.models.schemas import (
     AnalyzeResponse,
     AuditHistoryItem,
@@ -54,6 +60,7 @@ def _build_analyze_response(
     audit_date: str,
     analysis: ShelfAnalysis,
     image_path: str = "",
+    is_saved_sample: bool = False,
 ) -> AnalyzeResponse:
     zones_dict = {
         zone_name: {
@@ -79,6 +86,9 @@ def _build_analyze_response(
         planogram_rules=analysis.planogram_rules,
         rule_checks=analysis.rule_checks,
         annotations=analysis.annotations,
+        real_gaps_found=analysis.real_gaps_found,
+        false_gaps_removed=analysis.false_gaps_removed,
+        is_saved_sample=is_saved_sample,
         image_url=f"/api/audits/{audit_id}/image" if has_image else None,
         audit_date=audit_date,
     )
@@ -96,7 +106,12 @@ def _get_or_restore_session(store_key: str) -> dict:
             detail=f"No active session for '{store_key}'. Please analyze an image first.",
         )
 
-    agent = create_shelf_agent(analysis=latest_analysis, store_name=store_key)
+    try:
+        agent = create_shelf_agent(analysis=latest_analysis, store_name=store_key)
+    except Exception as exc:
+        err = translate_gemini_error(exc)
+        raise HTTPException(status_code=err.status_code, detail=str(err))
+
     session = {
         "agent": agent,
         "chat_history": [],
@@ -150,6 +165,7 @@ async def get_sample_image(sample_id: str):
 
 @router.post("/analyze", response_model=AnalyzeResponse)
 async def analyze_shelf(
+    request: Request,
     store_name: str = Form(...),
     notes: str = Form(""),
     planogram_preset: str = Form("general"),
@@ -166,6 +182,8 @@ async def analyze_shelf(
     normalized_store = normalize_store_name(store_name)
     if not normalized_store:
         raise HTTPException(status_code=400, detail="Store name cannot be empty.")
+
+    rate_limiter.check_and_record(request, "analyze")
 
     audit_id = str(uuid.uuid4())[:8].upper()
     raw_ext = os.path.splitext(image.filename or "")[1].lower()
@@ -186,6 +204,7 @@ async def analyze_shelf(
             saved_image_path,
             planogram_preset=planogram_preset,
             planogram_rules=planogram_rules,
+            use_cache=True,
         )
 
         record = save_audit(
@@ -215,24 +234,34 @@ async def analyze_shelf(
             audit_date=record.audit_date,
             analysis=analysis,
             image_path=saved_image_path,
+            is_saved_sample=False,
         )
 
     except HTTPException:
         if os.path.exists(saved_image_path):
             os.unlink(saved_image_path)
         raise
+    except GeminiServiceError as e:
+        if os.path.exists(saved_image_path):
+            os.unlink(saved_image_path)
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except Exception as e:
         if os.path.exists(saved_image_path):
             os.unlink(saved_image_path)
-        raise HTTPException(status_code=500, detail=str(e))
+        err = translate_gemini_error(e)
+        raise HTTPException(status_code=err.status_code, detail=str(err))
 
 
 @router.post("/demo/analyze/{sample_id}", response_model=AnalyzeResponse)
 async def analyze_sample_shelf(
+    request: Request,
     sample_id: str,
     payload: dict = Body(default={}),
 ):
-    """Run live AI compliance analysis on one of the built-in sample shelves."""
+    """
+    Return a saved sample result (default, 0 quota) or run a live Gemini analysis
+    when `live=True`.
+    """
     sample = SAMPLE_SHELVES.get(sample_id)
     if not sample or not os.path.exists(sample["image_path"]):
         raise HTTPException(status_code=404, detail="Sample shelf not found.")
@@ -240,6 +269,27 @@ async def analyze_sample_shelf(
     store_name = normalize_store_name(
         payload.get("store_name") or sample["store_name"]
     )
+    run_live = bool(payload.get("live", False))
+
+    if not run_live:
+        history = get_store_history(store_name)
+        if history:
+            latest = history[0]
+            meta = latest["metadata"]
+            analysis_json = meta.get("analysis_json")
+            if analysis_json:
+                saved_analysis = ShelfAnalysis(**json.loads(analysis_json))
+                return _build_analyze_response(
+                    audit_id=latest["audit_id"],
+                    store_name=store_name,
+                    audit_date=meta.get("audit_date", ""),
+                    analysis=saved_analysis,
+                    image_path=meta.get("image_path", sample["image_path"]),
+                    is_saved_sample=True,
+                )
+
+    rate_limiter.check_and_record(request, "analyze")
+
     planogram_preset = payload.get("planogram_preset") or sample["planogram_preset"]
     planogram_rules = payload.get("planogram_rules", "")
     notes = payload.get("notes") or sample["notes"]
@@ -250,6 +300,7 @@ async def analyze_sample_shelf(
             sample["image_path"],
             planogram_preset=planogram_preset,
             planogram_rules=planogram_rules,
+            use_cache=not run_live,
         )
 
         record = save_audit(
@@ -276,9 +327,15 @@ async def analyze_sample_shelf(
             audit_date=record.audit_date,
             analysis=analysis,
             image_path=sample["image_path"],
+            is_saved_sample=False,
         )
+    except HTTPException:
+        raise
+    except GeminiServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        err = translate_gemini_error(e)
+        raise HTTPException(status_code=err.status_code, detail=str(err))
 
 
 # ============================================================
@@ -299,6 +356,7 @@ async def get_audit_detail(audit_id: str):
         audit_date=meta.get("audit_date", ""),
         analysis=record["analysis"],
         image_path=meta.get("image_path", ""),
+        is_saved_sample=record["audit_id"].startswith("DEMO"),
     )
 
 
@@ -322,6 +380,7 @@ async def get_audit_image(audit_id: str):
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat_with_agent(
+    request: Request,
     store_name: str = Form(...),
     message: str = Form(...),
 ):
@@ -333,6 +392,8 @@ async def chat_with_agent(
     clean_message = message.strip()
     if not clean_message:
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    rate_limiter.check_and_record(request, "chat")
 
     session = _get_or_restore_session(key)
     agent = session["agent"]
@@ -354,8 +415,13 @@ async def chat_with_agent(
             tools_used=tools_used,
         )
 
+    except HTTPException:
+        raise
+    except GeminiServiceError as e:
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        err = translate_gemini_error(e)
+        raise HTTPException(status_code=err.status_code, detail=str(err))
 
 
 # ============================================================
@@ -419,4 +485,5 @@ async def health_check():
         "status": "healthy",
         "service": "ShelfVision AI",
         "timestamp": datetime.now().isoformat(),
+        "quota_usage": rate_limiter.get_usage(),
     }

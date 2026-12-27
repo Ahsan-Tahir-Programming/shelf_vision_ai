@@ -2,7 +2,6 @@
 from typing import Literal, Optional
 from pydantic import BaseModel, Field, field_validator
 
-
 class ZoneAnalysis(BaseModel):
     """Analysis for a single shelf zone."""
 
@@ -18,7 +17,6 @@ class ZoneAnalysis(BaseModel):
     def normalize_status(cls, value: str) -> str:
         normalized = str(value).strip().lower()
         return "pass" if normalized == "pass" else "fail"
-
 
 class RuleCheckResult(BaseModel):
     """Evaluation of an individual planogram compliance rule."""
@@ -36,7 +34,6 @@ class RuleCheckResult(BaseModel):
         if normalized in ("pass", "fail", "warning"):
             return normalized
         return "warning"
-
 
 class ShelfAnnotation(BaseModel):
     """Normalized visual bounding box annotation (0-1000 scale)."""
@@ -74,7 +71,6 @@ class ShelfAnnotation(BaseModel):
             xmin, xmax = xmax, xmin
         return [ymin, xmin, ymax, xmax]
 
-
 class ShelfAnalysis(BaseModel):
     """Complete structured analysis of a shelf image."""
 
@@ -107,13 +103,18 @@ class ShelfAnalysis(BaseModel):
     annotations: list[ShelfAnnotation] = Field(
         default_factory=list, description="Visual bounding box annotations"
     )
+    real_gaps_found: int = Field(
+        default=0, description="Number of verified real out-of-stock gaps"
+    )
+    false_gaps_removed: int = Field(
+        default=0, description="Number of false-positive gaps removed by Pass 2"
+    )
 
     @field_validator("compliance_score", mode="before")
     @classmethod
     def clamp_score(cls, value: int | float | str) -> int:
         score = int(round(float(value)))
         return max(0, min(100, score))
-
 
 class AuditRecord(BaseModel):
     """A single audit record stored in the vector database."""
@@ -125,22 +126,18 @@ class AuditRecord(BaseModel):
     audit_date: str = Field(description="Date of audit YYYY-MM-DD HH:MM")
     notes: str = Field(default="", description="Optional manager notes")
 
-
 # ── Request Models ──
 class AnalyzeRequest(BaseModel):
     store_name: str
     notes: Optional[str] = ""
-
 
 class ChatRequest(BaseModel):
     store_name: str
     message: str
     audit_id: Optional[str] = None
 
-
 class HistoryRequest(BaseModel):
     store_name: str
-
 
 # ── Response Models ──
 class AnalyzeResponse(BaseModel):
@@ -157,16 +154,18 @@ class AnalyzeResponse(BaseModel):
     planogram_rules: str = ""
     rule_checks: list[RuleCheckResult] = Field(default_factory=list)
     annotations: list[ShelfAnnotation] = Field(default_factory=list)
+    real_gaps_found: int = 0
+    false_gaps_removed: int = 0
+    is_saved_sample: bool = False
+    cached: bool = False
     image_url: Optional[str] = None
     audit_date: str
     message: str = "Analysis complete"
-
 
 class ChatResponse(BaseModel):
     response: str
     store_name: str
     tools_used: list[str] = Field(default_factory=list)
-
 
 class AuditHistoryItem(BaseModel):
     audit_id: str
@@ -176,12 +175,10 @@ class AuditHistoryItem(BaseModel):
     notes: str = ""
     planogram_preset: str = "general"
 
-
 class HistoryResponse(BaseModel):
     store_name: str
     total_audits: int
     audits: list[AuditHistoryItem]
-
 
 class StatsResponse(BaseModel):
     total_audits: int

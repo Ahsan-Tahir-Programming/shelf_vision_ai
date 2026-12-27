@@ -27,9 +27,9 @@ pinned: false
 
 ## 📌 Key Capabilities
 
-- **Planogram-Grounded Compliance Scoring (0–100):** Select industry presets (`General Retail`, `Cereal & Dry Goods`, `Packaged Juices`, `Spreads, Jams & Honey`) or write custom store rules with per-rule `PASS / WARNING / FAIL` evidence.
-- **Visual Bounding Box Overlays:** Interactive localized overlays (`box_2d`) highlighting compliant brand blocks, out-of-stock gaps, violations, and promo zones directly on the shelf photo.
-- **1-Click Sample Audits & Pre-Seeded History:** Test real retail shelf scenarios immediately without needing local photos, backed by pre-seeded multi-audit trends.
+- **Planogram-Grounded Deterministic Scoring (0–100):** Select industry presets (`General Retail`, `Cereal & Dry Goods`, `Packaged Juices`, `Spreads, Jams & Honey`) or write custom rules; scores are computed deterministically in Python from rule verdicts (`PASS / WARNING / FAIL`) and verified issues.
+- **2-Pass Visual Verification & Click-to-Zoom Overlays:** Pass 1 inspects every shelf tier row-by-row; Pass 2 verifies candidate gaps/violations to filter false positives. Click any shelf photo to open the full-screen zoom modal.
+- **Saved Sample Results + Live Run + Rate Limiting:** Demo Store A/B/C load saved sample results instantly (0 quota) with an optional **Run live** button, protected by per-IP (`X-Forwarded-For`) rate limits and a global daily cap.
 - **Expandable Zone Breakdown:** Inspect `Top Shelf`, `Eye Level`, `Golden Zone`, and `Bottom Shelf` with detected products and detailed findings.
 - **Stateful LangGraph ReAct Agent + Semantic RAG:** Multi-turn chat memory, automatic session recovery from ChromaDB, visible tool-call badges, and Markdown-formatted responses.
 - **Audit History & Report Export:** Click any historical audit to inspect past images/results, and export full audit reports in `.md` or `.json`.
@@ -131,3 +131,7 @@ Lahore, Pakistan
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://www.linkedin.com/in/ahsan-tahir-880b5324a)
 [![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=flat&logo=github)](https://github.com/Ahsan-Tahir-Programming)
 [![HuggingFace](https://img.shields.io/badge/🤗-HuggingFace-yellow?style=flat)](https://huggingface.co/AhsanTahir1)
+
+---
+
+> **Disclaimer:** Sample images from Unsplash. Not affiliated with any brand. Free-tier AI demo — don't upload private or client photos.

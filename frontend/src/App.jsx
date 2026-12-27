@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   analyzeShelf,
   analyzeSample,
@@ -26,6 +26,24 @@ export default function App() {
   const [analyzing, setAnalyzing] = useState(false);
   const [chatLoading, setChatLoading] = useState(false);
   const [error, setError] = useState(null);
+
+  const activeStoreStats = useMemo(() => {
+    const audits = history?.audits;
+    if (!audits || audits.length === 0) return null;
+    const scores = audits.map((a) => a.compliance_score);
+    const sum = scores.reduce((acc, s) => acc + s, 0);
+    return {
+      total_audits: audits.length,
+      average_score: Number((sum / scores.length).toFixed(1)),
+      highest_score: Math.max(...scores),
+      lowest_score: Math.min(...scores),
+    };
+  }, [history]);
+
+  const matchedSample = useMemo(() => {
+    if (!storeName || !samples.length) return null;
+    return samples.find((s) => s.store_name === storeName) || null;
+  }, [storeName, samples]);
 
   const loadStoreContext = useCallback(async (targetStore) => {
     if (!targetStore) return;
@@ -96,14 +114,15 @@ export default function App() {
       setStats(updatedStats);
     } catch (e) {
       setError(
-        e.response?.data?.detail || "Analysis failed. Is the server running?",
+        e.response?.data?.detail ||
+          "Analysis is temporarily unavailable. Please try again shortly.",
       );
     } finally {
       setAnalyzing(false);
     }
   };
 
-  const handleAnalyzeSample = async (sample) => {
+  const handleAnalyzeSample = async (sample, live = false) => {
     setAnalyzing(true);
     setError(null);
     setMessages([]);
@@ -112,6 +131,7 @@ export default function App() {
         storeName: sample.store_name,
         planogramPreset: sample.planogram_preset,
         notes: sample.notes,
+        live,
       });
       setAnalysis(result);
       setStoreName(result.store_name);
@@ -123,7 +143,8 @@ export default function App() {
       setStats(updatedStats);
     } catch (e) {
       setError(
-        e.response?.data?.detail || "Sample analysis failed. Check API key/server.",
+        e.response?.data?.detail ||
+          "Sample analysis is temporarily unavailable. Please try again shortly.",
       );
     } finally {
       setAnalyzing(false);
@@ -161,7 +182,8 @@ export default function App() {
         {
           role: "ai",
           content:
-            "Error: " + (e.response?.data?.detail || "Something went wrong"),
+            e.response?.data?.detail ||
+            "The AI agent is temporarily unavailable. Please try again in a moment.",
         },
       ]);
     } finally {
@@ -170,15 +192,16 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-dark-900">
+    <div className="min-h-screen bg-dark-900 flex flex-col">
       <Header
         stats={stats}
+        storeStats={activeStoreStats}
         activeStore={storeName}
         onSelectStore={loadStoreContext}
       />
 
-      <main className="max-w-[1560px] mx-auto px-4 sm:px-6 py-6">
-        <div className="mb-6 sm:mb-8 animate-fade-up">
+      <main className="max-w-[1560px] w-full mx-auto px-4 sm:px-6 py-6 flex-1">
+        <div className="mb-6 animate-fade-up">
           <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mb-1">
             Shelf Compliance Dashboard
           </h2>
@@ -189,8 +212,8 @@ export default function App() {
 
         {error && (
           <div
-            className="mb-6 bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3
-                          text-red-400 text-sm animate-fade-up"
+            className="mb-6 bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-3
+                          text-amber-300 text-sm animate-fade-up"
           >
             ⚠ {error}
           </div>
@@ -216,7 +239,12 @@ export default function App() {
           {/* Middle Column */}
           <div className="lg:col-span-5">
             {analysis ? (
-              <ScoreCard analysis={analysis} />
+              <ScoreCard
+                analysis={analysis}
+                onRunLiveSample={handleAnalyzeSample}
+                matchedSample={matchedSample}
+                loading={analyzing}
+              />
             ) : (
               <div
                 className="bg-dark-800 border border-dark-600 rounded-2xl
@@ -250,6 +278,13 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      <footer className="border-t border-dark-700 bg-dark-800/60 px-4 sm:px-6 py-4 mt-8">
+        <div className="max-w-[1560px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+          <span>Sample images from Unsplash. Not affiliated with any brand.</span>
+          <span>Free-tier AI demo — Don&apos;t upload private or client photos.</span>
+        </div>
+      </footer>
     </div>
   );
 }
