@@ -173,7 +173,7 @@ def _strip_markdown_fences(raw_text: str) -> str:
                 text = text[4:].strip()
     return text
 
-
+# new
 def _clean_annotation_label(label: str) -> str:
     """Collapse consecutive duplicate words (e.g. 'Bottom Bottom Shelf Gap')."""
     words = label.strip().split()

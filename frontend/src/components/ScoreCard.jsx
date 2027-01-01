@@ -107,25 +107,26 @@ function computeLabelPositions(annotations) {
   const placed = [];
   return annotations.map((ann) => {
     const [ymin, xmin, ymax, xmax] = ann.box_2d || [0, 0, 0, 0];
+    // new
     const horizClass = xmin > 550 ? "right-0" : "left-0";
     const xKey = xmin > 550 ? xmax : xmin;
 
     const candidates =
       ymin < 90
         ? [
-            { cls: "top-1", y: ymin + 35 },
-            { cls: "bottom-1", y: ymax - 35 },
-            { cls: "-bottom-5", y: ymax + 35 },
-            { cls: "top-6", y: ymin + 90 },
-          ]
+          { cls: "top-1", y: ymin + 35 },
+          { cls: "bottom-1", y: ymax - 35 },
+          { cls: "-bottom-5", y: ymax + 35 },
+          { cls: "top-6", y: ymin + 90 },
+        ]
         : [
-            { cls: "-top-5", y: ymin - 35 },
-            { cls: "top-1", y: ymin + 35 },
-            { cls: "bottom-1", y: ymax - 35 },
-            { cls: "-bottom-5", y: ymax + 35 },
-            { cls: "top-6", y: ymin + 90 },
-            { cls: "bottom-6", y: ymax - 90 },
-          ];
+          { cls: "-top-5", y: ymin - 35 },
+          { cls: "top-1", y: ymin + 35 },
+          { cls: "bottom-1", y: ymax - 35 },
+          { cls: "-bottom-5", y: ymax + 35 },
+          { cls: "top-6", y: ymin + 90 },
+          { cls: "bottom-6", y: ymax - 90 },
+        ];
 
     let chosen = candidates[0];
     for (const cand of candidates) {
@@ -184,9 +185,8 @@ function AnnotatedImage({
                   height: `${Math.max(4, (ymax - ymin) / 10)}%`,
                   width: `${Math.max(4, (xmax - xmin) / 10)}%`,
                 }}
-                className={`absolute border-2 rounded ${style.border} ${style.bg} transition-opacity duration-150 ${
-                  isActive ? "z-30 opacity-100" : isFocused ? "z-10 opacity-100" : "z-0 opacity-20"
-                }`}
+                className={`absolute border-2 rounded ${style.border} ${style.bg} transition-opacity duration-150 ${isActive ? "z-30 opacity-100" : isFocused ? "z-10 opacity-100" : "z-0 opacity-20"
+                  }`}
               >
                 <span
                   className={`absolute ${verticalClass} ${horizClass} text-[10px] leading-tight font-mono px-1.5 py-0.5 rounded whitespace-nowrap shadow ${style.badge}`}
@@ -359,11 +359,10 @@ export default function ScoreCard({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`text-xs font-medium py-2 px-2 rounded-lg transition-colors ${
-                activeTab === tab.id
-                  ? "bg-brand-500 text-white shadow"
-                  : "text-zinc-400 hover:text-white"
-              }`}
+              className={`text-xs font-medium py-2 px-2 rounded-lg transition-colors ${activeTab === tab.id
+                ? "bg-brand-500 text-white shadow"
+                : "text-zinc-400 hover:text-white"
+                }`}
             >
               {tab.label}
             </button>
@@ -470,11 +469,10 @@ export default function ScoreCard({
                         </span>
                         <div className="flex items-center gap-2">
                           <span
-                            className={`text-xs font-mono font-medium ${
-                              data.status === "pass"
-                                ? "text-green-400"
-                                : "text-red-400"
-                            }`}
+                            className={`text-xs font-mono font-medium ${data.status === "pass"
+                              ? "text-green-400"
+                              : "text-red-400"
+                              }`}
                           >
                             {data.status === "pass" ? "✓ Pass" : "✗ Fail"}
                           </span>
