@@ -107,27 +107,30 @@ function computeLabelPositions(annotations) {
   const placed = [];
   return annotations.map((ann) => {
     const [ymin, xmin, ymax, xmax] = ann.box_2d || [0, 0, 0, 0];
-    const horizClass = xmin > 580 ? "right-0" : "left-0";
-    const xKey = xmin > 580 ? xmax : xmin;
+    const horizClass = xmin > 550 ? "right-0" : "left-0";
+    const xKey = xmin > 550 ? xmax : xmin;
 
     const candidates =
       ymin < 90
         ? [
-            { cls: "top-1", y: ymin + 30 },
-            { cls: "bottom-1", y: ymax - 30 },
-            { cls: "-bottom-5", y: ymax + 30 },
+            { cls: "top-1", y: ymin + 35 },
+            { cls: "bottom-1", y: ymax - 35 },
+            { cls: "-bottom-5", y: ymax + 35 },
+            { cls: "top-6", y: ymin + 90 },
           ]
         : [
-            { cls: "-top-5", y: ymin - 30 },
-            { cls: "top-1", y: ymin + 30 },
-            { cls: "bottom-1", y: ymax - 30 },
-            { cls: "-bottom-5", y: ymax + 30 },
+            { cls: "-top-5", y: ymin - 35 },
+            { cls: "top-1", y: ymin + 35 },
+            { cls: "bottom-1", y: ymax - 35 },
+            { cls: "-bottom-5", y: ymax + 35 },
+            { cls: "top-6", y: ymin + 90 },
+            { cls: "bottom-6", y: ymax - 90 },
           ];
 
     let chosen = candidates[0];
     for (const cand of candidates) {
       const collides = placed.some(
-        (p) => Math.abs(p.y - cand.y) < 75 && Math.abs(p.x - xKey) < 260,
+        (p) => Math.abs(p.y - cand.y) < 95 && Math.abs(p.x - xKey) < 380,
       );
       if (!collides) {
         chosen = cand;

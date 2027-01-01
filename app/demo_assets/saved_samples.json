@@ -3,8 +3,8 @@
     "store_name": "demo store a",
     "notes": "Sample cereal aisle audit with out-of-stock gaps",
     "analysis": {
-      "compliance_score": 19,
-      "summary": "Critical compliance (19/100): 5 violation(s) and 2 verified out-of-stock gap(s) require restocking (bottom shelf, golden zone).",
+      "compliance_score": 36,
+      "summary": "Critical compliance (36/100): 5 violation(s) and 3 verified out-of-stock gap(s) require restocking (bottom shelf, golden zone).",
       "zones": {
         "eye_level": {
           "status": "fail",
@@ -13,10 +13,10 @@
             "Rice Chex",
             "Great Value Rice Squares",
             "Cheerios Oat Crunch",
-            "Maple Cheerios",
+            "Cheerios Maple",
             "Great Value Toasted"
           ],
-          "details": "Great Value Rice Squares is inserted directly into the Rice Chex brand block, breaking brand contiguity."
+          "details": "Chex brand blocking is interrupted by Great Value Rice Squares, breaking contiguous product grouping."
         },
         "golden_zone": {
           "status": "fail",
@@ -24,58 +24,60 @@
             "Corn Chex",
             "Great Value Corn Squares",
             "Great Value Multi-Grain",
-            "Multi-Grain Cheerios",
-            "Cheerios"
+            "Cheerios Multi-Grain"
           ],
-          "details": "Contains a major out-of-stock shelf void on the right section alongside store-brand intrusions interrupting Corn Chex."
+          "details": "Contains a major out-of-stock gap covering over 25% of the shelf width on the right side."
         },
         "top_shelf": {
           "status": "fail",
           "products_present": [
-            "Chex (Blueberry, Chocolate, Cinnamon, Honey Nut)",
+            "Chex Blueberry",
+            "Chex Chocolate",
+            "Chex Cinnamon",
+            "Chex Honey Nut",
             "Great Value Wheat Squares",
-            "Wheat Chex",
+            "Chex Wheat",
             "Crispix",
             "Cracklin Oat Bran",
             "Wheaties"
           ],
-          "details": "Multiple Chex variants are facing forward, but overhead top-stock contains upside-down and horizontally misaligned boxes."
+          "details": "Boxes are displayed vertically facing front; minor store-brand mixing present. Verified issue(s): Flat Stored Box."
         },
         "bottom_shelf": {
           "status": "fail",
           "products_present": [
             "Rice Krispies",
-            "Life Cereal",
-            "Cheerios"
+            "Life Cereal Original",
+            "Cheerios Family Size"
           ],
-          "details": "Life cereal forms a solid block on the left, but there is a wide empty shelf void in the center-right section."
+          "details": "Large out-of-stock gap in the center tier space between Life Cereal and Cheerios."
         }
       },
       "violations": [
-        "Upside-down Chex box on the top riser shelf",
-        "Great Value Rice Squares breaking contiguous Rice Chex block on eye level",
-        "Great Value Corn Squares breaking contiguous Corn Chex block on golden zone",
-        "Large out-of-stock gap in golden zone tier",
-        "Large out-of-stock gap in bottom shelf tier"
+        "Great Value Rice Squares inserted inside Chex brand block on Eye Level tier",
+        "Great Value Corn Squares inserted inside Chex brand block on Golden Zone tier",
+        "Large out-of-stock gap on Golden Zone right section",
+        "Large out-of-stock gap on Bottom Shelf center section",
+        "Flat horizontal box storage on top overhang shelf rail"
       ],
       "positive_observations": [
-        "Crispix and Wheaties facings are fully stocked and upright on top shelf",
-        "Life Cereal forms a clean, well-aligned brand block on bottom shelf",
-        "All product facings are pulled forward to the front edge"
+        "All primary display facings are turned forward with clear label visibility",
+        "Life cereal forms a clean, uniform contiguous block on the bottom shelf",
+        "Cheerios Oat Crunch varieties maintain contiguous facing structure"
       ],
       "recommendations": [
-        "Restock empty voids in the golden zone and bottom shelf immediately.",
-        "Relocate Great Value store-brand SKUs into a dedicated store-brand block to prevent breaking national brand continuity.",
-        "Correct top-stock box orientation and ensure no upside-down boxes remain on top risers."
+        "Restock empty voids on Golden Zone right section and Bottom Shelf center section immediately",
+        "Relocate Great Value store-brand SKUs into a dedicated private-label vertical block rather than splitting Chex facings",
+        "Clear top overhang rail of flat horizontal box stock to maintain clean store aesthetics"
       ],
       "brands_detected": [
         "Chex",
-        "Great Value",
         "Crispix",
-        "Cracklin Oat Bran",
         "Wheaties",
+        "Cracklin Oat Bran",
         "Raisin Bran",
         "Cheerios",
+        "Great Value",
         "Life",
         "Rice Krispies"
       ],
@@ -83,47 +85,58 @@
       "planogram_rules": "1. Top Shelf & Eye Level boxes (Chex, Crispix, Wheaties) must stand upright with zero sideways or tilted boxes.\n2. National brands (Chex, Cheerios, Life) must form contiguous brand blocks without mixed store-brand intrusions.\n3. Golden Zone & Bottom Shelf must have zero wide out-of-stock gaps.\n4. Shelf price tags must align directly beneath each SKU block.",
       "rule_checks": [
         {
-          "rule": "Top Shelf & Eye Level Box Orientation",
-          "status": "fail",
-          "evidence": "An inverted Chex box is placed upside-down on the top shelf riser."
+          "rule": "Top Shelf & Eye Level Upright Box Facing",
+          "status": "warning",
+          "evidence": "Main shelf boxes stand upright, though top overhang rail holds boxes lying horizontally flat."
         },
         {
-          "rule": "Contiguous Brand Blocking",
+          "rule": "Contiguous Brand Blocking without Store-Brand Intrusion",
           "status": "fail",
-          "evidence": "Great Value Rice Squares interrupts Rice Chex on eye level, and Great Value Corn Squares interrupts Corn Chex in the golden zone."
+          "evidence": "Great Value store brand items interrupt Chex brand blocks on both eye level and golden zone shelves."
         },
         {
-          "rule": "Zero Out-of-Stock Gaps in Golden Zone & Bottom Shelf",
+          "rule": "Golden Zone & Bottom Shelf Stock Availability",
           "status": "fail",
-          "evidence": "Large empty shelf spaces observed on the right of the golden zone and middle-right of the bottom shelf."
+          "evidence": "Large empty voids observed on the golden zone (right side) and bottom shelf (center)."
         },
         {
           "rule": "Shelf Price Tag Alignment",
-          "status": "warning",
-          "evidence": "Price tags are present under most filled facings, but remain beneath completely empty shelf voids."
+          "status": "pass",
+          "evidence": "Price tags are positioned along channel strips below product facings."
         }
       ],
       "annotations": [
         {
-          "label": "Inverted Chex Box",
+          "label": "Flat Stored Box",
           "category": "violation",
           "zone": "top_shelf",
           "box_2d": [
-            53,
-            282,
-            89,
-            358
+            0,
+            280,
+            70,
+            355
           ]
         },
         {
-          "label": "Golden Zone Gap",
+          "label": "Golden Zone Void",
           "category": "gap",
           "zone": "golden_zone",
           "box_2d": [
             540,
-            650,
-            755,
-            935
+            660,
+            760,
+            930
+          ]
+        },
+        {
+          "label": "Bottom Shelf Void",
+          "category": "gap",
+          "zone": "bottom_shelf",
+          "box_2d": [
+            785,
+            505,
+            980,
+            670
           ]
         },
         {
@@ -131,32 +144,21 @@
           "category": "gap",
           "zone": "bottom_shelf",
           "box_2d": [
-            780,
-            515,
-            985,
-            660
+            785,
+            501,
+            996,
+            866
           ]
         },
         {
-          "label": "Chex Brand Block",
-          "category": "compliant",
-          "zone": "top_shelf",
-          "box_2d": [
-            111,
-            0,
-            285,
-            415
-          ]
-        },
-        {
-          "label": "Cheerios Block",
+          "label": "Cheerios Brand Block",
           "category": "compliant",
           "zone": "eye_level",
           "box_2d": [
-            333,
-            458,
-            519,
-            901
+            330,
+            460,
+            520,
+            895
           ]
         },
         {
@@ -167,28 +169,39 @@
             805,
             80,
             980,
-            501
+            505
+          ]
+        },
+        {
+          "label": "Top Shelf Brand Block",
+          "category": "compliant",
+          "zone": "top_shelf",
+          "box_2d": [
+            90,
+            555,
+            280,
+            990
           ]
         }
       ],
-      "real_gaps_found": 2,
-      "false_gaps_removed": 1
+      "real_gaps_found": 3,
+      "false_gaps_removed": 0
     }
   },
   "packaged_juices": {
     "store_name": "demo store b",
     "notes": "Sample packaged juice shelf compliance audit",
     "analysis": {
-      "compliance_score": 100,
-      "summary": "Excellent compliance (100/100) with all shelf zones stocked and zero verified violations.",
+      "compliance_score": 78,
+      "summary": "Moderate compliance (78/100): 1 violation(s) and 1 verified gap(s) noted in eye level.",
       "zones": {
         "eye_level": {
-          "status": "pass",
+          "status": "fail",
           "products_present": [
-            "Maaza Mango Drink",
-            "Appy Apple Drink"
+            "Maaza",
+            "Appy"
           ],
-          "details": "Maaza and Appy drink cartons are cleanly arranged, 100% front-faced, and grouped by brand."
+          "details": "Features neatly organized Maaza cartons on the left and a continuous block of front-facing Appy cartons across the center and right. Verified issue(s): Eye Level Gap."
         },
         "golden_zone": {
           "status": "pass",
@@ -196,7 +209,7 @@
             "Tropicana Mango Delight",
             "Real Apple Juice"
           ],
-          "details": "Tropicana Mango Delight and Real Apple Juice cartons are fully stocked, front-faced, and feature visible promotional pricing tags."
+          "details": "Fully stocked golden zone displaying Tropicana Mango Delight on the left edge and a large contiguous facing of Real Apple Juice across the remainder of the shelf."
         },
         "top_shelf": {
           "status": "pass",
@@ -205,7 +218,7 @@
             "Real Guava Juice",
             "Real Litchi Juice"
           ],
-          "details": "Specialty Vietcoco coconut water is separated on the left, followed by neatly aligned Real Guava and Litchi juice cartons."
+          "details": "Top tier is fully stocked with Vietcoco coconut water separated on the far left, followed by clean facings of Real Guava and Real Litchi juices."
         },
         "bottom_shelf": {
           "status": "pass",
@@ -214,61 +227,73 @@
             "Real Apple Juice",
             "Real Pomegranate Juice"
           ],
-          "details": "Fully stocked bottom shelf with Real Apple and Real Pomegranate cartons aligned cleanly to the shelf edge."
+          "details": "Bottom shelf displays clean brand blockings of Tropicana Mango Delight on the left, Real Apple Juice in the middle, and Real Pomegranate Juice on the right."
         }
       },
-      "violations": [],
+      "violations": [
+        "1 out-of-stock gap(s) detected in eye level."
+      ],
       "positive_observations": [
-        "100% shelf facing compliance with zero stock voids across all four shelf tiers.",
-        "Distinct separation of specialty beverages from mainstream fruit juices.",
-        "Clear and prominent promotional price strip placement aligned directly beneath product facings."
+        "Excellent visual brand blocking by flavor and packaging color.",
+        "Clear and legible promotional price channels aligned beneath product facings."
       ],
       "recommendations": [
-        "Maintain current high standard of shelf facing and prompt replenishment.",
-        "Ensure promotional price talkers remain aligned as products sell down.",
-        "Monitor top-shelf specialty coconut water inventory to prevent future stockout gaps."
+        "Maintain current high standard of shelf replenishment during peak shopping hours.",
+        "Ensure price channel labels stay updated when promotions expire.",
+        "Monitor bottom tier stock levels to maintain consistent shelf depth."
       ],
       "brands_detected": [
+        "Vietcoco",
         "Real",
-        "Appy",
-        "Tropicana",
         "Maaza",
-        "Vietcoco"
+        "Appy",
+        "Tropicana"
       ],
       "planogram_preset": "packaged_juices",
       "planogram_rules": "1. Eye Level & Golden Zone must display juice cartons (Real, Appy, Tropicana, Maaza) grouped cleanly by brand and flavor.\n2. All cartons must be 100% front-faced to the shelf lip with zero empty gaps.\n3. Promotional and discount price strips must be upright, legible, and aligned with the corresponding tier.\n4. Secondary specialty drinks (e.g. coconut water) must stay cleanly separated at the shelf edge.",
       "rule_checks": [
         {
-          "rule": "Eye Level & Golden Zone Brand Grouping",
+          "rule": "Brand & Flavor Grouping",
           "status": "pass",
-          "evidence": "Maaza, Appy, Tropicana, and Real juices are systematically grouped by brand and flavor."
+          "evidence": "All products are cleanly grouped by brand and flavor across all four shelf levels."
         },
         {
-          "rule": "100% Front-Facing and Zero Gaps",
-          "status": "pass",
-          "evidence": "All shelf tiers are completely filled with front-faced cartons and zero out-of-stock gaps."
+          "rule": "Front-Facing and Zero Gaps",
+          "status": "fail",
+          "evidence": "1 verified out-of-stock gap(s) detected in eye level."
         },
         {
-          "rule": "Upright & Legible Price Strips",
+          "rule": "Promotional & Discount Price Strips",
           "status": "pass",
-          "evidence": "Promotional shelf tags for Real Guava, Litchi, and Apple juice are upright and clearly visible."
+          "evidence": "Price strips and promotional tags are clearly mounted, upright, and aligned with corresponding product blocks."
         },
         {
           "rule": "Specialty Drink Separation",
           "status": "pass",
-          "evidence": "Vietcoco coconut water is clearly separated on the far left side of the top shelf."
+          "evidence": "Vietcoco coconut water cartons are cleanly separated on the top-left shelf edge away from fruit juice brands."
         }
       ],
       "annotations": [
         {
-          "label": "Real Apple Price Tag",
+          "label": "Eye Level Gap",
+          "category": "gap",
+          "zone": "eye_level",
+          "box_2d": [
+            369,
+            160,
+            506,
+            205
+          ]
+        },
+        {
+          "label": "Apple Promo Strip",
           "category": "zone",
           "zone": "golden_zone",
           "box_2d": [
-            763,
-            444,
-            810,
-            930
+            768,
+            448,
+            807,
+            929
           ]
         },
         {
@@ -276,21 +301,32 @@
           "category": "compliant",
           "zone": "top_shelf",
           "box_2d": [
-            91,
-            70,
-            301,
-            180
+            90,
+            0,
+            305,
+            178
           ]
         },
         {
-          "label": "Real Guava & Litchi",
+          "label": "Real Guava Juice",
           "category": "compliant",
           "zone": "top_shelf",
           "box_2d": [
-            91,
-            215,
-            309,
-            990
+            92,
+            179,
+            311,
+            514
+          ]
+        },
+        {
+          "label": "Real Litchi Juice",
+          "category": "compliant",
+          "zone": "top_shelf",
+          "box_2d": [
+            102,
+            517,
+            318,
+            988
           ]
         },
         {
@@ -298,21 +334,21 @@
           "category": "compliant",
           "zone": "eye_level",
           "box_2d": [
-            400,
-            31,
-            508,
-            172
+            398,
+            0,
+            510,
+            168
           ]
         },
         {
-          "label": "Appy Apple Drinks",
+          "label": "Appy Juice Block",
           "category": "compliant",
           "zone": "eye_level",
           "box_2d": [
-            390,
-            203,
-            504,
-            990
+            370,
+            187,
+            508,
+            977
           ]
         },
         {
@@ -320,10 +356,10 @@
           "category": "compliant",
           "zone": "golden_zone",
           "box_2d": [
-            590,
-            48,
-            788,
-            182
+            586,
+            0,
+            792,
+            183
           ]
         },
         {
@@ -331,25 +367,25 @@
           "category": "compliant",
           "zone": "golden_zone",
           "box_2d": [
-            570,
-            210,
-            775,
-            985
+            560,
+            184,
+            780,
+            986
           ]
         },
         {
-          "label": "Real Apple & Pomegranate",
+          "label": "Real Pomegranate",
           "category": "compliant",
           "zone": "bottom_shelf",
           "box_2d": [
-            825,
-            160,
+            824,
+            786,
             998,
-            990
+            982
           ]
         }
       ],
-      "real_gaps_found": 0,
+      "real_gaps_found": 1,
       "false_gaps_removed": 0
     }
   },
@@ -357,124 +393,97 @@
     "store_name": "demo store c",
     "notes": "Sample peanut butter, jams & honey planogram audit",
     "analysis": {
-      "compliance_score": 98,
-      "summary": "The shelf display demonstrates excellent planogram compliance across all four tiers, featuring full stock, front-facing brand blocks, and clean category grouping.",
+      "compliance_score": 87,
+      "summary": "Moderate compliance (87/100): 1 violation(s) and 0 verified gap(s) noted for review.",
       "zones": {
         "eye_level": {
           "status": "pass",
           "products_present": [
             "Skippy",
-            "Poshtik",
-            "Demerara Sugar"
+            "Posh Peanut Butter"
           ],
-          "details": "Skippy peanut butter and Poshtik peanut butter jars are perfectly aligned with labels facing forward and zero gaps."
+          "details": "Eye level displays Skippy and Posh peanut butter cleanly front-faced with labels clearly visible."
         },
         "golden_zone": {
           "status": "pass",
           "products_present": [
-            "Abbie's",
-            "Pintola",
-            "Gourmet Spreads"
+            "Abbie's Peanut Butter",
+            "Alpino Peanut Butter"
           ],
-          "details": "Abbie's and Pintola peanut butter variants form distinct color-coded blocks with front-facing labels."
+          "details": "Golden zone features a wide block of Abbie's and Alpino peanut butter uniformly front-faced and neatly arranged."
         },
         "top_shelf": {
           "status": "pass",
           "products_present": [
-            "Mackays",
-            "St Dalfour",
+            "Fruit Jam",
+            "Marmalade",
             "Honey"
           ],
-          "details": "Jams, marmalades, and honey boxes are neatly organized in contiguous blocks across the top shelf."
+          "details": "Top shelf holds various jams, marmalades, and honey neatly grouped without stray items."
         },
         "bottom_shelf": {
-          "status": "pass",
+          "status": "fail",
           "products_present": [
-            "Beanut",
-            "Ovomaltine"
+            "Beanut Peanut Butter",
+            "Ovaltine Peanut Spread"
           ],
-          "details": "Heavy Beanut peanut butter jars and Ovomaltine crunch spreads are front-aligned to the shelf border."
+          "details": "Bottom shelf has noticeable product gaps on the far right and slight disarray among jars."
         }
       },
       "violations": [
-        "1 out-of-stock gap(s) detected in eye level."
+        "Shelf gaps present on the bottom right tier requiring restocking."
       ],
       "positive_observations": [
-        "Flawless front-facing facing standard across all four shelves.",
-        "Excellent vertical and horizontal brand blocking for Skippy, Abbie's, Pintola, and Beanut.",
-        "Zero empty gaps or out-of-stock voids present on any tier."
+        "Excellent front-facing execution across eye level and golden zone peanut butter items.",
+        "Top shelf category organization for jams and honey is strictly maintained.",
+        "Contiguous brand blocks are clear and free of stray items."
       ],
       "recommendations": [
-        "Maintain current high merchandising standards through routine daily front-facing audits.",
-        "Ensure price tags and shelf talkers are installed along channel rails to complete compliance.",
-        "Monitor fast-moving peanut butter SKUs during peak hours to prevent depth stock depletion."
+        "Restock empty gaps on the bottom right shelf tier.",
+        "Conduct a routine facing check during off-peak hours to maintain uniform alignment.",
+        "Verify inventory levels for bottom shelf specialty spreads."
       ],
       "brands_detected": [
-        "Mackays",
-        "St Dalfour",
         "Skippy",
-        "Poshtik",
         "Abbie's",
-        "Pintola",
+        "Alpino",
         "Beanut",
-        "Ovomaltine"
+        "Ovaltine"
       ],
       "planogram_preset": "spreads_condiments",
       "planogram_rules": "1. Top Shelf must hold jams, marmalades, and honey cleanly grouped without stray items.\n2. Eye Level & Golden Zone peanut butter jars (Skippy, Abbie's, Alpino) must be 100% front-faced with labels forward (no back-turned nutrition labels).\n3. Zero misplaced single jars from another brand or category inside a contiguous brand block.\n4. Bottom Shelf heavy jars and protein spreads must be aligned neatly to the shelf edge.",
       "rule_checks": [
         {
-          "rule": "Top shelf jam, marmalade, and honey grouping",
+          "rule": "Top Shelf Jam and Honey Grouping",
           "status": "pass",
-          "evidence": "Mackays marmalades, fruit spreads, and honey boxes are clearly grouped in clean blocks without stray products."
+          "evidence": "Jams, marmalades, and honey jars are cleanly grouped across the top tier."
         },
         {
-          "rule": "Eye Level & Golden Zone 100% front-facing peanut butter jars",
+          "rule": "Eye Level & Golden Zone Front-Facing",
           "status": "pass",
-          "evidence": "All Skippy, Abbie's, and Pintola jars have brand labels oriented straight forward."
+          "evidence": "Skippy, Abbie's, and Alpino jars are 100 percent front-faced with labels forward."
         },
         {
-          "rule": "Zero misplaced jars in brand blocks",
+          "rule": "Zero Misplaced Items in Brand Blocks",
           "status": "pass",
-          "evidence": "Contiguous brand blocks for Skippy, Abbie's, Pintola, and Beanut show no foreign item intrusion."
+          "evidence": "No foreign brands or categories interrupt contiguous brand blocks."
         },
         {
-          "rule": "Bottom shelf heavy jars aligned to front edge",
-          "status": "pass",
-          "evidence": "Beanut and Ovomaltine jars are pulled forward neatly to the front edge of the shelf tier."
+          "rule": "Bottom Shelf Alignment",
+          "status": "warning",
+          "evidence": "Heavy jars are mostly aligned, but some gaps exist on the right side of the bottom shelf."
         }
       ],
       "annotations": [
         {
-          "label": "Eye Level Shelf Gap",
-          "category": "gap",
-          "zone": "eye_level",
-          "box_2d": [
-            336,
-            417,
-            461,
-            468
-          ]
-        },
-        {
-          "label": "Mackays Jam Block",
+          "label": "Top Shelf Jams and Honey",
           "category": "compliant",
           "zone": "top_shelf",
           "box_2d": [
-            72,
+            18,
             0,
             203,
-            506
-          ]
-        },
-        {
-          "label": "Honey Specialty Tier",
-          "category": "compliant",
-          "zone": "top_shelf",
-          "box_2d": [
-            0,
-            836,
-            185,
-            998
+            1000
           ]
         },
         {
@@ -482,70 +491,37 @@
           "category": "compliant",
           "zone": "eye_level",
           "box_2d": [
-            328,
-            52,
-            469,
-            427
+            330,
+            2,
+            471,
+            429
           ]
         },
         {
-          "label": "Poshtik PB Block",
-          "category": "compliant",
-          "zone": "eye_level",
-          "box_2d": [
-            357,
-            466,
-            463,
-            853
-          ]
-        },
-        {
-          "label": "Abbie's PB Block",
+          "label": "Abbie's Peanut Butter Block",
           "category": "compliant",
           "zone": "golden_zone",
           "box_2d": [
-            566,
-            142,
-            715,
-            517
+            530,
+            126,
+            726,
+            815
           ]
         },
         {
-          "label": "Pintola PB Block",
-          "category": "compliant",
-          "zone": "golden_zone",
-          "box_2d": [
-            564,
-            515,
-            713,
-            816
-          ]
-        },
-        {
-          "label": "Beanut Spread Range",
+          "label": "Beanut Peanut Butter",
           "category": "compliant",
           "zone": "bottom_shelf",
           "box_2d": [
-            768,
-            145,
-            950,
-            803
-          ]
-        },
-        {
-          "label": "Ovomaltine Crunch Spread",
-          "category": "compliant",
-          "zone": "bottom_shelf",
-          "box_2d": [
-            816,
-            800,
-            946,
-            1000
+            757,
+            143,
+            959,
+            800
           ]
         }
       ],
-      "real_gaps_found": 1,
-      "false_gaps_removed": 0
+      "real_gaps_found": 0,
+      "false_gaps_removed": 1
     }
   }
 }

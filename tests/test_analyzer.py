@@ -188,6 +188,7 @@ def test_planogram_resolution_and_annotation_clamping():
     )
     assert ann.category == "gap"
     assert ann.box_2d == [0, 50, 900, 1000]
+    assert analyzer._clean_annotation_label("Bottom Bottom Shelf Gap") == "Bottom Shelf Gap"
 
 
 def test_two_pass_verification_deterministic_score_and_caching(tmp_path, monkeypatch):

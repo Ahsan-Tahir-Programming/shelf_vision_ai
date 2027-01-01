@@ -174,6 +174,16 @@ def _strip_markdown_fences(raw_text: str) -> str:
     return text
 
 
+def _clean_annotation_label(label: str) -> str:
+    """Collapse consecutive duplicate words (e.g. 'Bottom Bottom Shelf Gap')."""
+    words = label.strip().split()
+    deduped: list[str] = []
+    for w in words:
+        if not deduped or deduped[-1].lower() != w.lower():
+            deduped.append(w)
+    return " ".join(deduped)[:40]
+
+
 def _box_iou(a: list[int], b: list[int]) -> float:
     ay1, ax1, ay2, ax2 = a
     by1, bx1, by2, bx2 = b
@@ -316,7 +326,7 @@ def _detect_row_gaps(
         full_ymax = int(round((y0 + (ry2 / 1000.0) * (y1 - y0)) * 1000))
         mapped.append(
             ShelfAnnotation(
-                label=f.label[:32],
+                label=_clean_annotation_label(f.label),
                 category="gap",
                 zone=f.zone,
                 box_2d=[full_ymin, rx1, full_ymax, rx2],
@@ -349,50 +359,135 @@ def compute_deterministic_score(
     return int(round(max(0.0, min(100.0, rule_score - penalty))))
 
 
-def _reconcile_summary_and_findings(
-    score: int,
+def _reconcile_analysis_state(
     raw_summary: str,
     zones: dict[str, ZoneAnalysis],
+    rule_checks: list[RuleCheckResult],
     annotations: list[ShelfAnnotation],
     violations: list[str],
-    real_gaps: int,
-) -> tuple[str, list[str]]:
+    positives: list[str],
+) -> tuple[str, list[str], list[str], int]:
     """
-    Ensure summary, score, and violations are mutually consistent after Pass 2
-    and deterministic scoring.
+    Ensure zones, rule_checks, violations, positive_observations, summary,
+    and deterministic compliance_score are 100% consistent with verified annotations.
     """
     cleaned_violations = list(violations)
-    gap_zones = sorted({a.zone.replace("_", " ") for a in annotations if a.category == "gap"})
+    cleaned_positives = list(positives)
+    gap_zones = sorted({a.zone for a in annotations if a.category == "gap"})
+    viol_zones = sorted({a.zone for a in annotations if a.category == "violation"})
+    real_gaps = sum(1 for a in annotations if a.category == "gap")
     viol_boxes = [a for a in annotations if a.category == "violation"]
 
-    if real_gaps == 0 and not viol_boxes and score >= 90:
-        cleaned_violations = []
-        return (
-            f"Excellent compliance ({score}/100) with all shelf zones stocked and zero verified violations.",
-            cleaned_violations,
+    # 1. Any zone containing a verified gap or violation must fail
+    for z_key in set(gap_zones) | set(viol_zones):
+        if z_key in zones:
+            zone_obj = zones[z_key]
+            zone_issues = [
+                a.label for a in annotations
+                if a.zone == z_key and a.category in ("gap", "violation")
+            ]
+            if zone_obj.status != "fail":
+                zone_obj.status = "fail"
+                if zone_issues:
+                    zone_obj.details = (
+                        f"{zone_obj.details.rstrip('. ')}. "
+                        f"Verified issue(s): {', '.join(zone_issues)}."
+                    )
+
+    # 2. Reconcile rule_checks against verified gaps/violations
+    if real_gaps > 0:
+        for rc in rule_checks:
+            r_low = rc.rule.lower()
+            if rc.status == "pass" and any(
+                kw in r_low for kw in ("gap", "empty", "out-of-stock", "void", "front-faced")
+            ):
+                rc.status = "fail"
+                rc.evidence = (
+                    f"{real_gaps} verified out-of-stock gap(s) detected in "
+                    f"{', '.join(z.replace('_', ' ') for z in gap_zones)}."
+                )
+
+    if viol_boxes:
+        for rc in rule_checks:
+            r_low = rc.rule.lower()
+            if rc.status == "pass" and any(
+                kw in r_low for kw in ("upright", "tilted", "sideways", "inverted", "facing", "misplaced")
+            ):
+                rc.status = "fail"
+                rc.evidence = (
+                    f"Verified placement violation(s): {', '.join(a.label for a in viol_boxes)}."
+                )
+
+    # 3. Ensure violations list reflects verified gaps
+    if real_gaps > 0 and not any(
+        "gap" in v.lower() or "stock" in v.lower() or "void" in v.lower()
+        for v in cleaned_violations
+    ):
+        cleaned_violations.append(
+            f"{real_gaps} out-of-stock gap(s) detected in "
+            f"{', '.join(z.replace('_', ' ') for z in gap_zones)}."
         )
 
-    if real_gaps > 0 and not any("gap" in v.lower() or "stock" in v.lower() for v in cleaned_violations):
-        cleaned_violations.append(
-            f"{real_gaps} out-of-stock gap(s) detected in {', '.join(gap_zones)}."
+    # 4. Filter contradictory positive observations when gaps or violations exist
+    if real_gaps > 0 or cleaned_violations:
+        contradictory_phrases = (
+            "zero gap",
+            "zero empty",
+            "no gap",
+            "no empty",
+            "zero void",
+            "zero stock void",
+            "no out-of-stock",
+            "zero violation",
+            "flawless",
+            "100% front-facing",
+            "100% shelf facing",
+        )
+        cleaned_positives = [
+            p for p in cleaned_positives
+            if not any(phrase in p.lower() for phrase in contradictory_phrases)
+        ]
+
+    # 5. Recompute deterministic score after zone & rule reconciliation
+    score = compute_deterministic_score(
+        rule_checks=rule_checks,
+        zones=zones,
+        annotations=annotations,
+        violations=cleaned_violations,
+    )
+
+    gap_zone_names = [z.replace("_", " ") for z in gap_zones]
+
+    if real_gaps == 0 and not viol_boxes and not cleaned_violations and score >= 90:
+        return (
+            f"Excellent compliance ({score}/100) with all shelf zones stocked and zero verified violations.",
+            [],
+            cleaned_positives,
+            score,
         )
 
     if score < 70:
         summary = (
             f"Critical compliance ({score}/100): {len(cleaned_violations)} violation(s) "
             f"and {real_gaps} verified out-of-stock gap(s) require restocking"
-            + (f" ({', '.join(gap_zones)})." if gap_zones else ".")
+            + (f" ({', '.join(gap_zone_names)})." if gap_zone_names else ".")
         )
-        return summary, cleaned_violations
+        return summary, cleaned_violations, cleaned_positives, score
 
-    if score < 90:
+    if score < 90 or real_gaps > 0 or cleaned_violations:
         summary = (
             f"Moderate compliance ({score}/100): {len(cleaned_violations)} violation(s) "
-            f"and {real_gaps} verified gap(s) noted for review."
+            f"and {real_gaps} verified gap(s) noted"
+            + (f" in {', '.join(gap_zone_names)}." if gap_zone_names else " for review.")
         )
-        return summary, cleaned_violations
+        return summary, cleaned_violations, cleaned_positives, score
 
-    return raw_summary or f"Strong compliance ({score}/100) across audited shelf zones.", cleaned_violations
+    return (
+        raw_summary or f"Strong compliance ({score}/100) across audited shelf zones.",
+        cleaned_violations,
+        cleaned_positives,
+        score,
+    )
 
 
 def _build_analysis_prompt(rules_text: str) -> str:
@@ -580,7 +675,12 @@ def analyze_shelf_image(
         for r in (payload.get("rule_checks") or [])
     ]
     raw_annotations = [
-        ShelfAnnotation(**a) if isinstance(a, dict) else a
+        ShelfAnnotation(
+            label=_clean_annotation_label(a["label"] if isinstance(a, dict) else a.label),
+            category=a["category"] if isinstance(a, dict) else a.category,
+            zone=a["zone"] if isinstance(a, dict) else a.zone,
+            box_2d=a["box_2d"] if isinstance(a, dict) else a.box_2d,
+        )
         for a in (payload.get("annotations") or [])
     ]
 
@@ -597,28 +697,15 @@ def analyze_shelf_image(
     verified_annotations = _deduplicate_annotations(verified_annotations)
     real_gaps = sum(1 for a in verified_annotations if a.category == "gap")
 
-    deterministic_score = compute_deterministic_score(
-        rule_checks=rule_checks,
-        zones=zones,
-        annotations=verified_annotations,
-        violations=list(payload.get("violations") or []),
-    )
-
-    reconciled_summary, reconciled_violations = _reconcile_summary_and_findings(
-        score=deterministic_score,
-        raw_summary=payload.get("summary", ""),
-        zones=zones,
-        annotations=verified_annotations,
-        violations=list(payload.get("violations") or []),
-        real_gaps=real_gaps,
-    )
-
-    # Recompute if violations list changed after reconciliation
-    deterministic_score = compute_deterministic_score(
-        rule_checks=rule_checks,
-        zones=zones,
-        annotations=verified_annotations,
-        violations=reconciled_violations,
+    reconciled_summary, reconciled_violations, reconciled_positives, deterministic_score = (
+        _reconcile_analysis_state(
+            raw_summary=payload.get("summary", ""),
+            zones=zones,
+            rule_checks=rule_checks,
+            annotations=verified_annotations,
+            violations=list(payload.get("violations") or []),
+            positives=list(payload.get("positive_observations") or []),
+        )
     )
 
     analysis = ShelfAnalysis(
@@ -626,7 +713,7 @@ def analyze_shelf_image(
         summary=reconciled_summary,
         zones=zones,
         violations=reconciled_violations,
-        positive_observations=list(payload.get("positive_observations") or []),
+        positive_observations=reconciled_positives,
         recommendations=list(payload.get("recommendations") or []),
         brands_detected=list(payload.get("brands_detected") or []),
         planogram_preset=preset_id,
