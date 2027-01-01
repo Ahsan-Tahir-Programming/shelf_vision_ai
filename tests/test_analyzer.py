@@ -209,13 +209,13 @@ def test_two_pass_verification_deterministic_score_and_caching(tmp_path, monkeyp
     pass2_verdict = analyzer._VerificationResponse(
         verdicts=[
             analyzer._CandidateVerdict(
-                index=1,
+                index=0,
                 is_valid=True,
                 refined_box_2d=[465, 625, 605, 735],
                 reason="Empty shelf deck visible",
             ),
             analyzer._CandidateVerdict(
-                index=2,
+                index=1,
                 is_valid=False,
                 refined_box_2d=[750, 120, 880, 220],
                 reason="Dark bottle, not an empty gap",
@@ -229,6 +229,8 @@ def test_two_pass_verification_deterministic_score_and_caching(tmp_path, monkeyp
         call_count["n"] += 1
         if call_count["n"] == 1:
             return SimpleNamespace(parsed=pass1_schema, text=None)
+        if call_count["n"] == 2:
+            return SimpleNamespace(parsed=analyzer._RowGapScanResponse(gaps=[]), text=None)
         return SimpleNamespace(parsed=pass2_verdict, text=None)
 
     fake_client = SimpleNamespace(
@@ -240,20 +242,20 @@ def test_two_pass_verification_deterministic_score_and_caching(tmp_path, monkeyp
         str(img_path),
         planogram_preset="cereal_aisle",
     )
-    assert call_count["n"] == 2
+    assert call_count["n"] == 3
     assert result.real_gaps_found == 1
     assert result.false_gaps_removed == 1
     assert len(result.annotations) == 2
-    # Deterministic score: rule avg (1.0 + 0.2)/2 * 100 = 60, minus 1 zone fail (4) - 1 issue (3) = 53
-    assert result.compliance_score == 53
+    # Deterministic score: rule avg (1.0 + 0.35)/2 * 100 = 67.5, minus 1 zone fail (3) - 1 issue (2.5) = 62
+    assert result.compliance_score == 62
 
     # Second call on same image + rules must hit hash cache (0 extra Gemini calls)
     cached_result = analyzer.analyze_shelf_image(
         str(img_path),
         planogram_preset="cereal_aisle",
     )
-    assert call_count["n"] == 2
-    assert cached_result.compliance_score == 53
+    assert call_count["n"] == 3
+    assert cached_result.compliance_score == 62
 
 
 def test_rag_and_tools_case_insensitive_and_semantic_search(isolated_storage):

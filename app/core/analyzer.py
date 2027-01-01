@@ -3,13 +3,13 @@ import hashlib
 import io
 import json
 import os
-from typing import Optional
+from typing import Literal, Optional
 import google.genai as genai
 from google.genai import types
 from PIL import Image, ImageOps
 from pydantic import BaseModel, Field
 
-from app.core.config import GEMINI_API_KEY, GEMINI_MODEL
+from app.core.config import GEMINI_API_KEY, GEMINI_MODEL, GEMINI_PASS1_MODEL
 from app.core.planogram import resolve_planogram_rules
 from app.models.schemas import (
     RuleCheckResult,
@@ -21,6 +21,13 @@ from app.models.schemas import (
 _client: Optional[genai.Client] = None
 _ANALYSIS_CACHE: dict[str, ShelfAnalysis] = {}
 _MAX_CACHE_ENTRIES = 64
+
+_ROW_BANDS: list[tuple[str, float, float]] = [
+    ("top_shelf", 0.00, 0.28),
+    ("eye_level", 0.22, 0.54),
+    ("golden_zone", 0.48, 0.78),
+    ("bottom_shelf", 0.72, 1.00),
+]
 
 ANALYSIS_SYSTEM_PROMPT = """You are a senior retail planogram & merchandising compliance analyst.
 Inspect every shelf tier methodically from top to bottom and left to right.
@@ -70,6 +77,21 @@ class _GeminiShelfAnalysis(BaseModel):
     positive_observations: list[str] = Field(description="List of things done well")
     recommendations: list[str] = Field(description="Top 3 prioritized recommendations")
     brands_detected: list[str] = Field(description="All brand names detected on shelf")
+
+
+class _RowGapFinding(BaseModel):
+    zone: Literal["top_shelf", "eye_level", "golden_zone", "bottom_shelf"]
+    label: str = Field(description="Short 2-4 word gap label, e.g. 'Golden Zone Gap'")
+    box_2d: list[int] = Field(
+        description="Normalized [ymin, xmin, ymax, xmax] (0-1000) within THAT row crop"
+    )
+
+
+class _RowGapScanResponse(BaseModel):
+    gaps: list[_RowGapFinding] = Field(
+        default_factory=list,
+        description="All clearly visible empty out-of-stock shelf voids across the 4 row crops",
+    )
 
 
 class _CandidateVerdict(BaseModel):
@@ -152,6 +174,157 @@ def _strip_markdown_fences(raw_text: str) -> str:
     return text
 
 
+def _box_iou(a: list[int], b: list[int]) -> float:
+    ay1, ax1, ay2, ax2 = a
+    by1, bx1, by2, bx2 = b
+    iy1, ix1 = max(ay1, by1), max(ax1, bx1)
+    iy2, ix2 = min(ay2, by2), min(ax2, bx2)
+    inter = max(0, iy2 - iy1) * max(0, ix2 - ix1)
+    if inter == 0:
+        return 0.0
+    area_a = max(1, (ay2 - ay1) * (ax2 - ax1))
+    area_b = max(1, (by2 - by1) * (bx2 - bx1))
+    return inter / float(area_a + area_b - inter)
+
+
+def _deduplicate_annotations(annotations: list[ShelfAnnotation]) -> list[ShelfAnnotation]:
+    """Remove duplicate/heavily overlapping boxes, prioritizing violations & gaps."""
+    priority = {"violation": 4, "gap": 3, "zone": 2, "compliant": 1}
+    sorted_anns = sorted(
+        annotations,
+        key=lambda a: priority.get(a.category, 0),
+        reverse=True,
+    )
+    kept: list[ShelfAnnotation] = []
+    for cand in sorted_anns:
+        cy1, cx1, cy2, cx2 = cand.box_2d
+        if (cy2 - cy1) < 15 or (cx2 - cx1) < 15:
+            continue
+        is_dup = False
+        for existing in kept:
+            if existing.category == cand.category and _box_iou(existing.box_2d, cand.box_2d) >= 0.45:
+                is_dup = True
+                break
+            if _box_iou(existing.box_2d, cand.box_2d) >= 0.75:
+                is_dup = True
+                break
+        if not is_dup:
+            kept.append(cand)
+    return kept
+
+
+def _call_with_model_fallback(
+    client: genai.Client,
+    primary_model: str,
+    fallback_model: str,
+    config: types.GenerateContentConfig,
+    contents: list,
+):
+    """Call primary model, falling back on transient 503/404 errors."""
+    models_to_try = []
+    for m in (primary_model, fallback_model, "gemini-3.1-flash-lite"):
+        if m and m not in models_to_try:
+            models_to_try.append(m)
+
+    last_exc = None
+    for idx, model_name in enumerate(models_to_try):
+        try:
+            return client.models.generate_content(
+                model=model_name,
+                config=config,
+                contents=contents,
+            )
+        except Exception as exc:
+            last_exc = exc
+            msg = str(exc).lower()
+            is_fallbackable = (
+                "503" in msg
+                or "unavailable" in msg
+                or "overloaded" in msg
+                or "404" in msg
+                or "not_found" in msg
+            )
+            if is_fallbackable and idx < len(models_to_try) - 1:
+                continue
+            raise
+    raise last_exc
+
+
+def _detect_row_gaps(
+    client: genai.Client,
+    img_bytes: bytes,
+    mime_type: str,
+) -> list[ShelfAnnotation]:
+    """
+    Crop the shelf image into 4 horizontal row strips and scan each row
+    individually for empty out-of-stock shelf gaps, mapping boxes back to 0-1000.
+    """
+    try:
+        with Image.open(io.BytesIO(img_bytes)) as full_img:
+            rgb_img = full_img.convert("RGB")
+            w, h = rgb_img.size
+            contents: list = [
+                (
+                    "Inspect each of these 4 cropped horizontal shelf rows individually for empty "
+                    "out-of-stock shelf gaps (where products are missing and bare shelf deck/back wall is exposed). "
+                    "Return coordinates [ymin, xmin, ymax, xmax] (0-1000) relative to THAT row crop. "
+                    "If a row has no clear empty gap, do not invent one."
+                )
+            ]
+            for zone_name, y0, y1 in _ROW_BANDS:
+                crop = rgb_img.crop((0, int(y0 * h), w, int(y1 * h)))
+                buf = io.BytesIO()
+                crop.save(buf, format="JPEG", quality=90)
+                contents.append(f"Row crop for zone='{zone_name}':")
+                contents.append(
+                    types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+                )
+
+        response = _call_with_model_fallback(
+            client=client,
+            primary_model=GEMINI_PASS1_MODEL,
+            fallback_model=GEMINI_MODEL,
+            config=types.GenerateContentConfig(
+                temperature=0.0,
+                response_mime_type="application/json",
+                response_schema=_RowGapScanResponse,
+            ),
+            contents=contents,
+        )
+
+        if getattr(response, "parsed", None) is not None:
+            parsed_obj = response.parsed
+            findings = (
+                parsed_obj.gaps
+                if hasattr(parsed_obj, "gaps")
+                else [_RowGapFinding(**g) for g in parsed_obj.get("gaps", [])]
+            )
+        else:
+            parsed = json.loads(_strip_markdown_fences(response.text or "{}"))
+            findings = [_RowGapFinding(**g) for g in parsed.get("gaps", [])]
+    except Exception:
+        return []
+
+    band_map = {z: (y0, y1) for z, y0, y1 in _ROW_BANDS}
+    mapped: list[ShelfAnnotation] = []
+    for f in findings:
+        if f.zone not in band_map or len(f.box_2d) != 4:
+            continue
+        y0, y1 = band_map[f.zone]
+        ry1, rx1, ry2, rx2 = [max(0, min(1000, int(v))) for v in f.box_2d]
+        full_ymin = int(round((y0 + (ry1 / 1000.0) * (y1 - y0)) * 1000))
+        full_ymax = int(round((y0 + (ry2 / 1000.0) * (y1 - y0)) * 1000))
+        mapped.append(
+            ShelfAnnotation(
+                label=f.label[:32],
+                category="gap",
+                zone=f.zone,
+                box_2d=[full_ymin, rx1, full_ymax, rx2],
+            )
+        )
+    return mapped
+
+
 def compute_deterministic_score(
     rule_checks: list[RuleCheckResult],
     zones: dict[str, ZoneAnalysis],
@@ -160,7 +333,7 @@ def compute_deterministic_score(
 ) -> int:
     """Compute a deterministic 0-100 compliance score from structured findings."""
     if rule_checks:
-        weights = {"pass": 1.0, "warning": 0.65, "fail": 0.2}
+        weights = {"pass": 1.0, "warning": 0.7, "fail": 0.35}
         rule_score = (
             sum(weights.get(rc.status, 0.5) for rc in rule_checks) / len(rule_checks)
         ) * 100.0
@@ -172,9 +345,54 @@ def compute_deterministic_score(
     violation_box_count = sum(1 for a in annotations if a.category == "violation")
     issue_count = max(len(violations), gap_count + violation_box_count)
 
-    penalty = (zone_fails * 4.0) + min(20.0, issue_count * 3.0)
-    final_score = int(round(max(0.0, min(100.0, rule_score - penalty))))
-    return final_score
+    penalty = (zone_fails * 3.0) + min(15.0, issue_count * 2.5)
+    return int(round(max(0.0, min(100.0, rule_score - penalty))))
+
+
+def _reconcile_summary_and_findings(
+    score: int,
+    raw_summary: str,
+    zones: dict[str, ZoneAnalysis],
+    annotations: list[ShelfAnnotation],
+    violations: list[str],
+    real_gaps: int,
+) -> tuple[str, list[str]]:
+    """
+    Ensure summary, score, and violations are mutually consistent after Pass 2
+    and deterministic scoring.
+    """
+    cleaned_violations = list(violations)
+    gap_zones = sorted({a.zone.replace("_", " ") for a in annotations if a.category == "gap"})
+    viol_boxes = [a for a in annotations if a.category == "violation"]
+
+    if real_gaps == 0 and not viol_boxes and score >= 90:
+        cleaned_violations = []
+        return (
+            f"Excellent compliance ({score}/100) with all shelf zones stocked and zero verified violations.",
+            cleaned_violations,
+        )
+
+    if real_gaps > 0 and not any("gap" in v.lower() or "stock" in v.lower() for v in cleaned_violations):
+        cleaned_violations.append(
+            f"{real_gaps} out-of-stock gap(s) detected in {', '.join(gap_zones)}."
+        )
+
+    if score < 70:
+        summary = (
+            f"Critical compliance ({score}/100): {len(cleaned_violations)} violation(s) "
+            f"and {real_gaps} verified out-of-stock gap(s) require restocking"
+            + (f" ({', '.join(gap_zones)})." if gap_zones else ".")
+        )
+        return summary, cleaned_violations
+
+    if score < 90:
+        summary = (
+            f"Moderate compliance ({score}/100): {len(cleaned_violations)} violation(s) "
+            f"and {real_gaps} verified gap(s) noted for review."
+        )
+        return summary, cleaned_violations
+
+    return raw_summary or f"Strong compliance ({score}/100) across audited shelf zones.", cleaned_violations
 
 
 def _build_analysis_prompt(rules_text: str) -> str:
@@ -192,8 +410,8 @@ ROW-BY-ROW INSPECTION PROCEDURE (DO NOT SKIP ANY TIER):
 
 TASKS:
 1. Evaluate each planogram rule in `rule_checks` with concrete visual evidence (use clean spacing between words).
-2. Produce 5 to 12 tight, accurate visual `annotations` with normalized bounding boxes `box_2d: [ymin, xmin, ymax, xmax]` (integers 0-1000 relative to the exact image bounds):
-   - Mark EVERY visible empty out-of-stock shelf void as category='gap' tightly around the empty dark back-wall/shelf space ONLY (never mark dark-colored bottles or full cartons as a gap).
+2. Produce 5 to 10 non-overlapping visual `annotations` with short readable labels (2-4 words) and tight normalized bounding boxes `box_2d: [ymin, xmin, ymax, xmax]` (0-1000):
+   - Mark EVERY visible empty out-of-stock shelf void as category='gap' tightly around the empty shelf space ONLY.
    - Mark EVERY sideways, tilted, back-turned, or misplaced item as category='violation' tightly around that item.
    - Mark key compliant brand clusters as category='compliant' tightly around the products.
    - Mark notable promo strips as category='zone' if applicable.
@@ -210,7 +428,6 @@ def _verify_candidate_issues(
     """
     Pass 2: Verify candidate 'gap' and 'violation' boxes against the image
     to eliminate false positives (e.g. dark products mistaken for empty gaps).
-    Returns (filtered_annotations, real_gaps_found, false_gaps_removed).
     """
     candidates = [
         (idx, ann)
@@ -254,13 +471,12 @@ For EACH candidate index:
             verdicts = (
                 verdict_data.verdicts
                 if hasattr(verdict_data, "verdicts")
-                else [ _CandidateVerdict(**v) for v in verdict_data.get("verdicts", []) ]
+                else [_CandidateVerdict(**v) for v in verdict_data.get("verdicts", [])]
             )
         else:
             parsed = json.loads(_strip_markdown_fences(response.text or "{}"))
             verdicts = [_CandidateVerdict(**v) for v in parsed.get("verdicts", [])]
     except Exception:
-        # If Pass 2 fails transiently, keep Pass 1 annotations gracefully
         real_gaps = sum(1 for _, a in candidates if a.category == "gap")
         return annotations, real_gaps, 0
 
@@ -312,7 +528,7 @@ def analyze_shelf_image(
     planogram_rules: str = "",
     use_cache: bool = True,
 ) -> ShelfAnalysis:
-    """Analyze a shelf image with 2-pass verification, deterministic scoring, and hash caching."""
+    """Analyze a shelf image with row-crop gap scan, Pass 2 verification, deterministic scoring, and hash caching."""
     preset_id, effective_rules = resolve_planogram_rules(
         preset=planogram_preset,
         custom_rules=planogram_rules,
@@ -326,8 +542,10 @@ def analyze_shelf_image(
     client = get_genai_client()
 
     try:
-        response = client.models.generate_content(
-            model=GEMINI_MODEL,
+        response = _call_with_model_fallback(
+            client=client,
+            primary_model=GEMINI_PASS1_MODEL,
+            fallback_model=GEMINI_MODEL,
             config=types.GenerateContentConfig(
                 system_instruction=ANALYSIS_SYSTEM_PROMPT,
                 temperature=0.0,
@@ -366,26 +584,48 @@ def analyze_shelf_image(
         for a in (payload.get("annotations") or [])
     ]
 
+    # Row-crop scan to catch any missed shelf-row gaps (e.g., 3rd shelf / golden zone)
+    row_gaps = _detect_row_gaps(client=client, img_bytes=img_bytes, mime_type=mime_type)
+    merged_annotations = _deduplicate_annotations([*raw_annotations, *row_gaps])
+
     verified_annotations, real_gaps, false_gaps_removed = _verify_candidate_issues(
         client=client,
         img_bytes=img_bytes,
         mime_type=mime_type,
-        annotations=raw_annotations,
+        annotations=merged_annotations,
     )
+    verified_annotations = _deduplicate_annotations(verified_annotations)
+    real_gaps = sum(1 for a in verified_annotations if a.category == "gap")
 
-    violations = list(payload.get("violations") or [])
     deterministic_score = compute_deterministic_score(
         rule_checks=rule_checks,
         zones=zones,
         annotations=verified_annotations,
-        violations=violations,
+        violations=list(payload.get("violations") or []),
+    )
+
+    reconciled_summary, reconciled_violations = _reconcile_summary_and_findings(
+        score=deterministic_score,
+        raw_summary=payload.get("summary", ""),
+        zones=zones,
+        annotations=verified_annotations,
+        violations=list(payload.get("violations") or []),
+        real_gaps=real_gaps,
+    )
+
+    # Recompute if violations list changed after reconciliation
+    deterministic_score = compute_deterministic_score(
+        rule_checks=rule_checks,
+        zones=zones,
+        annotations=verified_annotations,
+        violations=reconciled_violations,
     )
 
     analysis = ShelfAnalysis(
         compliance_score=deterministic_score,
-        summary=payload.get("summary", "Shelf analysis complete."),
+        summary=reconciled_summary,
         zones=zones,
-        violations=violations,
+        violations=reconciled_violations,
         positive_observations=list(payload.get("positive_observations") or []),
         recommendations=list(payload.get("recommendations") or []),
         brands_detected=list(payload.get("brands_detected") or []),

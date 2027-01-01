@@ -103,6 +103,42 @@ function downloadBlob(content, filename, mimeType) {
   URL.revokeObjectURL(url);
 }
 
+function computeLabelPositions(annotations) {
+  const placed = [];
+  return annotations.map((ann) => {
+    const [ymin, xmin, ymax, xmax] = ann.box_2d || [0, 0, 0, 0];
+    const horizClass = xmin > 580 ? "right-0" : "left-0";
+    const xKey = xmin > 580 ? xmax : xmin;
+
+    const candidates =
+      ymin < 90
+        ? [
+            { cls: "top-1", y: ymin + 30 },
+            { cls: "bottom-1", y: ymax - 30 },
+            { cls: "-bottom-5", y: ymax + 30 },
+          ]
+        : [
+            { cls: "-top-5", y: ymin - 30 },
+            { cls: "top-1", y: ymin + 30 },
+            { cls: "bottom-1", y: ymax - 30 },
+            { cls: "-bottom-5", y: ymax + 30 },
+          ];
+
+    let chosen = candidates[0];
+    for (const cand of candidates) {
+      const collides = placed.some(
+        (p) => Math.abs(p.y - cand.y) < 75 && Math.abs(p.x - xKey) < 260,
+      );
+      if (!collides) {
+        chosen = cand;
+        break;
+      }
+    }
+    placed.push({ x: xKey, y: chosen.y });
+    return { verticalClass: chosen.cls, horizClass };
+  });
+}
+
 function AnnotatedImage({
   imageSrc,
   annotations,
@@ -112,6 +148,8 @@ function AnnotatedImage({
   imgClassName,
   onImageClick,
 }) {
+  const labelPositions = computeLabelPositions(annotations);
+
   return (
     <div className="flex justify-center bg-black rounded-lg p-1 overflow-hidden">
       <div className="relative inline-block max-w-full">
@@ -126,10 +164,12 @@ function AnnotatedImage({
             const [ymin, xmin, ymax, xmax] = ann.box_2d || [0, 0, 0, 0];
             const style =
               ANNOTATION_STYLES[ann.category] || ANNOTATION_STYLES.zone;
-            const isFocused =
-              activeAnnotationIdx === null || activeAnnotationIdx === idx;
-            const verticalClass = ymin < 85 ? "top-1" : "-top-5";
-            const horizClass = xmin > 620 ? "right-0" : "left-0";
+            const isActive = activeAnnotationIdx === idx;
+            const isFocused = activeAnnotationIdx === null || isActive;
+            const { verticalClass, horizClass } = labelPositions[idx] || {
+              verticalClass: "-top-5",
+              horizClass: "left-0",
+            };
             return (
               <div
                 key={`${ann.label}-${idx}`}
@@ -142,11 +182,11 @@ function AnnotatedImage({
                   width: `${Math.max(4, (xmax - xmin) / 10)}%`,
                 }}
                 className={`absolute border-2 rounded ${style.border} ${style.bg} transition-opacity duration-150 ${
-                  isFocused ? "opacity-100" : "opacity-25"
+                  isActive ? "z-30 opacity-100" : isFocused ? "z-10 opacity-100" : "z-0 opacity-20"
                 }`}
               >
                 <span
-                  className={`absolute ${verticalClass} ${horizClass} text-[10px] font-mono px-1.5 py-0.5 rounded whitespace-nowrap max-w-[155px] truncate shadow z-10 ${style.badge}`}
+                  className={`absolute ${verticalClass} ${horizClass} text-[10px] leading-tight font-mono px-1.5 py-0.5 rounded whitespace-nowrap shadow ${style.badge}`}
                 >
                   {ann.label}
                 </span>
@@ -251,6 +291,9 @@ export default function ScoreCard({
                 <span className="text-brand-400">
                   {analysis.planogram_preset || "general"}
                 </span>
+              </p>
+              <p className="text-[11px] text-zinc-500 mt-0.5">
+                AI-assisted results. Please verify.
               </p>
             </div>
           </div>

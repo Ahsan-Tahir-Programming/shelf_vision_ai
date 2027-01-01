@@ -282,7 +282,7 @@ export default function App() {
       <footer className="border-t border-dark-700 bg-dark-800/60 px-4 sm:px-6 py-4 mt-8">
         <div className="max-w-[1560px] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
           <span>Sample images from Unsplash. Not affiliated with any brand.</span>
-          <span>Free-tier AI demo — Don&apos;t upload private or client photos.</span>
+          <span>AI-assisted results. Please verify. · Don&apos;t upload private or client photos.</span>
         </div>
       </footer>
     </div>

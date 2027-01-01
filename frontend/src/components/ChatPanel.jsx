@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import { SendHorizontal, Wrench } from "lucide-react";
 
 export default function ChatPanel({ onSend, messages, loading, storeName }) {
@@ -107,6 +108,7 @@ export default function ChatPanel({ onSend, messages, loading, storeName }) {
                 {msg.role === "ai" ? (
                   <div className="prose prose-invert prose-sm max-w-none space-y-2">
                     <ReactMarkdown
+                      remarkPlugins={[remarkGfm]}
                       components={{
                         p: ({ children }) => (
                           <p className="mb-1.5 last:mb-0 leading-relaxed">
@@ -132,6 +134,28 @@ export default function ChatPanel({ onSend, messages, loading, storeName }) {
                           <code className="font-mono text-xs bg-dark-900 px-1.5 py-0.5 rounded text-brand-400">
                             {children}
                           </code>
+                        ),
+                        table: ({ children }) => (
+                          <div className="overflow-x-auto my-2 rounded-lg border border-dark-500">
+                            <table className="min-w-full text-xs text-left border-collapse">
+                              {children}
+                            </table>
+                          </div>
+                        ),
+                        thead: ({ children }) => (
+                          <thead className="bg-dark-800 text-zinc-300 font-semibold">
+                            {children}
+                          </thead>
+                        ),
+                        th: ({ children }) => (
+                          <th className="px-2.5 py-1.5 border-b border-dark-500 whitespace-nowrap">
+                            {children}
+                          </th>
+                        ),
+                        td: ({ children }) => (
+                          <td className="px-2.5 py-1.5 border-b border-dark-600 text-zinc-300">
+                            {children}
+                          </td>
                         ),
                       }}
                     >
